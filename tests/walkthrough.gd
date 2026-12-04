@@ -12,6 +12,10 @@ var chapters: Array[int] = []
 var sounds: Dictionary = {}
 var lines_seen := 0
 var words_seen := 0
+var transcript: Array[Dictionary] = []
+var mimic_events: Array[Dictionary] = []
+var real_calls: Dictionary = {}
+var knock_sources: Dictionary = {}
 var started: int
 var distance_walked := 0.0
 
@@ -23,20 +27,53 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	route = args[0]
-	assert(route in ["apart","together","persistence"])
+	assert(route in ["apart","together","persistence","lean-rescue","legacy"])
 	var packed := load(MAIN) as PackedScene
 	game = packed.instantiate()
 	add_child(game)
 	player = game.player
 	Run.chapter_changed.connect(func(ch:int):
 		chapters.append(ch)
+		verify_disk_checkpoint.call_deferred(ch)
 		print("Chapter %d at physics frame %d" % [ch,Engine.get_physics_frames()]))
-	Run.sound.connect(func(cue:String, _p:Vector3): sounds[cue] = 1 + int(sounds.get(cue,0)))
-	Run.line.connect(func(_speaker:String, words:String): 
+	Run.sound.connect(track_sound)
+	Run.line.connect(func(who:String, words:String):
 		if words != "":
+			transcript.append({"chapter":Run.chapter,"target":Run.target(),"speaker":who,
+				"words":words,"frame":Engine.get_physics_frames()})
 			lines_seen += 1
 			words_seen += words.split(" ",false).size())
 	call_deferred("_walkthrough")
+
+func verify_disk_checkpoint(ch: int) -> void:
+	const ENTRY_STEPS := [0,3,7,8,12,16,19]
+	const ENTRY_ANCHORS := ["start","hatch","table","table","switch","cover","winch"]
+	var slot := ConfigFile.new()
+	var path := OS.get_environment("UNDERPASS_DATA_DIR").path_join("chapter.cfg")
+	verify(slot.load(path) == OK,"Chapter checkpoint exists on disk")
+	verify(slot.get_value("run","version",-1) == 1 and slot.get_value("run","chapter",-1) == ch,"Compatible checkpoint version and chapter")
+	verify(slot.get_value("run","step",-1) == ENTRY_STEPS[ch-1] and slot.get_value("run","anchor","") == ENTRY_ANCHORS[ch-1],"Original chapter start index and anchor")
+
+func track_sound(cue: String, source: Vector3) -> void:
+	sounds[cue] = 1 + int(sounds.get(cue,0))
+	if cue == "three_knocks": knock_sources[Run.chapter] = source
+	if cue == "ivo_call" or (Run.chapter == 7 and cue == "voice" and Run.speaker == "Ivo at the lifting gear"):
+		real_calls[Run.chapter] = source
+		verify(source.is_finite() and source.distance_to(actor("ivo").global_position) < 2,"Real call is spatialized at the living courier")
+	if cue == "mimic":
+		var audio := game.interface.get_node("PassageSound") as Node
+		var routed := false
+		for spatial: AudioStreamPlayer3D in audio.spatial_pool:
+			if spatial.stream == audio.clips.get("mimic") and spatial.global_position.is_equal_approx(source): routed = true
+		verify(routed,"Echo is routed to its world-space emitter")
+		mimic_events.append({"chapter":Run.chapter,"source":source,"ivo":actor("ivo").global_position,
+			"shade":actor("shade").global_position,"frame":Engine.get_physics_frames()})
+
+func line_contains(ch: int, fragment: String, who: String = "") -> bool:
+	for entry in transcript:
+		if entry.chapter == ch and (who.is_empty() or entry.speaker == who) and str(entry.words).to_lower().contains(fragment.to_lower()):
+			return true
+	return false
 
 func verify(ok: bool, description: String) -> void:
 	if failed: return
@@ -166,18 +203,31 @@ func finished() -> void:
 func _walkthrough() -> void:
 	await frames(5)
 	verify(game.player.camera != null and Run.mode == "menu", "Shipping scene and main menu")
+	if route == "together":
+		var sign_text: Array[String] = []
+		for sign_label in game.level.find_children("*","Label3D",true,false):
+			if sign_label.is_visible_in_tree(): sign_text.append(sign_label.text.strip_edges())
+		verify(sign_text.has("14    UNDERPASS") and sign_text.has("14    NORTH STAIR"),"Both street entrances carry the revised Passage 14 signs")
 	var audio: Node = game.interface.get_node("PassageSound")
 	verify(audio.room_beds.size() == 3 and audio.spatial_pool.size() > 0,"Soundscape builds ambience and spatial emitters")
-	for cue in ["step","sprint","kick","return","select","door","pickup","shot","threat","shade","hum","alarm","hit","knock","board","voice","rumble"]:
+	for cue in ["step","sprint","kick","return","select","door","pickup","shot","threat","shade","hum","alarm","hit","knock","board","voice","rumble","mimic","ivo_call","three_knocks"]:
 		var clip := audio.clips.get(cue) as AudioStreamWAV
 		verify(clip != null and clip.get_length() > 0.01,"Generated cue "+cue)
-	if route == "persistence":
+	if route in ["persistence","lean-rescue","legacy"]:
 		verify(Run.has_save(),"Slot restored in new engine process")
-		verify(is_equal_approx(float(Run.settings.volume),0.4) and is_equal_approx(float(Run.settings.sensitivity),1.45),"Options persisted across process")
+		if route != "legacy":
+			verify(is_equal_approx(float(Run.settings.volume),0.4) and is_equal_approx(float(Run.settings.sensitivity),1.45),"Options persisted across process")
 		await press("continue")
 		await read_dialogue()
 		verify(Run.chapter == 7 and Run.target() == "mara","Continue replays chapter seven entry")
 		verify(player.position.distance_to(game.level.anchor("winch")) < 0.7,"Continue restores checkpoint location")
+		verify(not Run.flags.get("identified_ivo",false) and not Run.flags.get("rescue",false),"Chapter entry grants no premature identification")
+		if route == "lean-rescue" or route == "legacy":
+			if route == "lean-rescue":
+				for flag in ["prepare","gift","spare","pass_return"]:
+					verify(not Run.flags.get(flag,false),"Rescue without optional "+flag)
+			await final_choice(true)
+			check_ending(true)
 		finished()
 		return
 	await menu_settings()
@@ -248,7 +298,10 @@ func _walkthrough() -> void:
 		await beat("pantry")
 	verify(Run.inventory.food == 2,"Pantry contains two tins")
 	await beat("table")
+	verify(real_calls.has(2),"Meal emits real Ivo signature at his location")
+	verify(line_contains(2,"Here by the light.","Ivo"),"Ivo teaches the exact sound before chapter four")
 	verify(Run.inventory.food == 1 and Run.chapter == 3,"Shared meal consumes a tin")
+	verify(line_contains(2,"three piles","Passage") and line_contains(3,"sit a little longer","Ivo") and line_contains(3,"Put your foot up","Mara"),"Shared biscuits, disagreement and care reach the player")
 	verify(game.level.get_node("PedestrianPassage/OccupiedShelter").visible,"Home furnishings appear")
 	await home()
 	await darkness()
@@ -256,7 +309,7 @@ func _walkthrough() -> void:
 	await escape()
 	verify(chapters.has(1) and chapters.has(2) and chapters.has(3) and chapters.has(4)
 		and chapters.has(5) and chapters.has(6) and chapters.has(7),"All seven chapter signals")
-	verify(Run.mode == "ending" and Run.ending == route,"Appropriate ending screen")
+	check_ending(route == "together")
 	verify(actor("mara").visible and actor("ivo").visible == (route == "together"),"Ending companions match choice")
 	verify(Run.has_save(),"Last chapter remains resumable after ending")
 	verify(not sounds.has("kick") if route == "apart" else sounds.has("kick"),"Football optionality")
@@ -330,6 +383,8 @@ func home() -> void:
 		verify(max_travel > 0.5 and Run.flags.get("pass_return",false) and sounds.get("return",0) > 0,"Physical ball returned by Ivo")
 		verify(Run.home_connections() == count,"Football does not gate watch")
 		await read_dialogue()
+	verify(line_contains(3,"kettle","Mara"),"Mara explains her last conversation with her daughter")
+	if route == "apart": verify(line_contains(3,"cheated","Ivo"),"Ivo recalls his brother at the board")
 	verify(Run.chapter == 3 and Run.target() == "home","Evening persists until player volunteers")
 	await station("mara")
 	await press("first watch")
@@ -406,8 +461,10 @@ func play_board() -> void:
 
 func darkness() -> void:
 	await beat("switch")
+	if route == "together": await inspect_paper("register","CollectionRegister",["PASSAGE 14","Temporary holding for the dead.","Eight received","Eight transferred","TRANSFER COMPLETE"])
 	if Run.lamp: await tap(KEY_F)
 	await beat("fuse")
+	verify(line_contains(4,"Eight received","Collection register") and line_contains(4,"Eight collected","Collection register"),"Spoken collection count agrees with physical register")
 	verify(Run.target() == "repel" and not Run.lamp,"Supernatural encounter begins in darkness")
 	var shade := actor("shade")
 	verify(is_instance_valid(shade) and shade.is_visible_in_tree(),"Shade present")
@@ -426,12 +483,29 @@ func darkness() -> void:
 		aim(shade.global_position + Vector3.UP * 1.00)
 		await frames(1)
 	verify(Run.mode == "dialogue","Aiming beam repels shade")
+	verify_mimic(4)
 	await read_dialogue()
 	await beat("ivo")
 	verify(Run.chapter == 5,"Maintenance encounter completed")
 
+func inspect_paper(id: String, node_name: String, fragments: Array) -> void:
+	var original_step := Run.step
+	var prop: Node3D = game.level.find_child(node_name,true,false)
+	verify(prop != null and prop.is_visible_in_tree(),"Diegetic document is present: "+node_name)
+	if failed: return
+	var physical_text := ""
+	for l in prop.find_children("*","Label3D",true,false):
+		if l.is_visible_in_tree(): physical_text += l.text + " "
+	await station(id)
+	verify(Run.mode == "panel" and Run.panel_id == id,"Within-reach document opens")
+	for fragment: String in fragments:
+		verify(physical_text.contains(fragment) and panel_contains(fragment),"World and close-up show "+fragment)
+	await press("Step away")
+	verify(Run.mode == "play" and Run.step == original_step,"Optional document leaves original objective intact")
+
 func combat() -> void:
 	verify(game.level.get_node("PedestrianPassage/CrisisDamage").visible,"Crisis damage appears")
+	if route == "together": await inspect_paper("order","NorthClosureOrder",["PASSAGE 14","collection rooms","ferry cordon","Occupants on register: none","three civilians reported","proceed with closure"])
 	await beat("locker")
 	verify(Run.inventory.ammo == 6,"Limited ammunition issued")
 	await station("cover")
@@ -442,6 +516,7 @@ func combat() -> void:
 	await tap(KEY_E)
 	await read_dialogue()
 	verify(Run.target() == "defend","Crouched cover enters encounter")
+	verify(line_contains(5,"contain","Handset") and line_contains(5,"cordon","Handset") and line_contains(5,"three people","Intruder"),"Closure joins containment, cordon and reported civilians")
 	key(KEY_C,false)
 	await frames(15)
 	await handle_intruders()
@@ -502,22 +577,98 @@ func escape() -> void:
 	verify(Run.mode == "dialogue","Three ratchet catches open the gate")
 	await read_dialogue()
 	verify(not game.level.get_node("PedestrianPassage/FreshBarricade").visible,"Winch clears barricade for north stairs")
+	await final_choice(route == "together")
+
+func final_choice(rescue: bool) -> void:
 	await beat("mara")
 	await station("exit")
 	verify(Run.mode == "panel" and Run.ending == "","Final choice requested at north surface")
-	if route == "together":
+	verify(panel_contains("Ivo is still holding the gear below") and panel_contains("gate will close"),"Unrescued exit explains the consequence and requires confirmation")
+	verify(real_calls.has(7),"Ivo calls from the lifting gear")
+
+	if rescue:
 		await press("Turn back for Ivo")
+		if route == "lean-rescue": await empty_and_crank()
+		if Run.lamp: await tap(KEY_F)
+		await walk(Vector3(3.5,0,-7.0))
+		await frames(100)
+		verify_mimic(7)
+		var real_ivo := actor("ivo")
+		var shade := actor("shade")
+		verify(real_ivo.is_visible_in_tree() and shade.is_visible_in_tree(),"Real Ivo and decoy are separate visible actors")
+		verify(game.alternate.visible and game.alternate.position.distance_to(real_ivo.global_position) < game.alternate.position.distance_to(shade.global_position),"Rescue waypoint leads toward the real Ivo")
+		var health_before := Run.health
+		aim(shade.global_position + Vector3.UP * 1.3)
+		await tap(KEY_F)
+		for i in 220:
+			if not shade.is_visible_in_tree(): break
+			aim(shade.global_position + Vector3.UP * 1.3)
+			await frames(1)
+		verify(not shade.is_visible_in_tree() and Run.health == health_before,"Sustained light disperses final decoy")
+		verify(not Run.flags.get("identified_ivo",false) and not Run.flags.get("rescue",false),"Decoy light cannot identify or rescue Ivo")
 		if Run.lamp: await tap(KEY_F)
 		await station("brace")
-		verify(not Run.flags.get("rescue",false),"Rescue requires working torch")
+		verify(not Run.flags.get("identified_ivo",false) and not Run.flags.get("rescue",false),"Brace in darkness cannot free Ivo")
+		aim(player.camera.global_position + Vector3(0,0,4))
 		await tap(KEY_F)
+		await frames(85)
+		verify(not Run.flags.get("identified_ivo",false),"Light facing away from Ivo cannot identify him")
+		aim(real_ivo.global_position + Vector3.UP * 1.24)
+		await frames(85)
+		verify(Run.flags.get("identified_ivo",false) and not Run.flags.get("rescue",false),"Lighting the real visible courier identifies him before operating the brace")
 		await station("brace")
 		await read_dialogue()
-		verify(Run.flags.get("rescue",false),"Timber wedge frees Ivo")
+		verify(Run.flags.get("rescue",false),"Timber wedge frees identified Ivo")
 		await station("exit")
 	else:
 		await press("Take Mara")
 	await read_dialogue()
+
+func empty_and_crank() -> void:
+	if not Run.lamp: await tap(KEY_F)
+	for i in 1800:
+		if Run.power < 97: break
+		await frames(1)
+	await tap(KEY_R)
+	verify(Run.inventory.cell == 0 and Run.power > 99,"Last mandatory cell fitted")
+	var clock_before := Run.remaining
+	for i in 30000:
+		if not Run.lamp: break
+		await frames(1)
+	verify(not Run.lamp and Run.power == 0 and Run.mode == "play","Final rescue remains open after complete power depletion")
+	verify(is_equal_approx(clock_before,Run.remaining),"Chapter seven has no continuing seal deadline")
+	await tap(KEY_R)
+	verify(Run.inventory.cell == 0 and Run.power > 0,"Hand crank restores light without a spare cell")
+
+func verify_mimic(ch: int) -> void:
+	var observed := false
+	for ev in mimic_events:
+		if ev.chapter != ch: continue
+		observed = true
+		verify(ev.source != Vector3.INF and ev.source.distance_to(ev.shade) < 2.5,"Mimic cue comes from figure in chapter "+str(ch))
+		verify(ev.source.distance_to(ev.ivo) > 3.0,"Mimic has a different origin from real Ivo")
+		var captioned := false
+		for entry in transcript:
+			if entry.chapter == ch and absi(entry.frame - ev.frame) <= 3 and str(entry.words).to_lower().contains("by the light") and entry.speaker != "Ivo":
+				captioned = true
+		verify(captioned,"Creature repeats learned phrase with source-labelled caption")
+	verify(observed,"Spatial creature repeat in chapter "+str(ch))
+
+func check_ending(rescue: bool) -> void:
+	var count := "Three." if rescue else "Two."
+	var answers: Array[String] = []
+	for entry in transcript:
+		if entry.chapter == 7 and entry.speaker == "Mara":
+			answers.append(entry.words)
+	verify(answers.has(count),"Mara gives the exact final headcount")
+	if not rescue:
+		verify(answers.has("Thre—") and answers.find("Thre—") < answers.find("Two."),"Interrupted count precedes the correction")
+		verify(knock_sources.has(7) and knock_sources[7].is_finite(),"Three faint final knocks have a source below the exit")
+	verify(Run.mode == "ending" and Run.ending == ("together" if rescue else "apart"),"Appropriate ending screen")
+	verify(line_contains(7,"State the number of people travelling in your party.","Radio"),"Radio repeats its headcount question")
+	if route in ["together","apart"]:
+		for ch in [1,4]:
+			verify(knock_sources.has(ch) and knock_sources[ch].is_finite(),"Three-knock pattern has a spatial source in chapter "+str(ch))
 
 func handle_intruders() -> void:
 	var enemy := actor("human")

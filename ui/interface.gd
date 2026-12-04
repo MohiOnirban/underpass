@@ -14,6 +14,8 @@ const MONO := "mono"
 const SOUND_CAPTIONS := {
 	"alarm": "Metal rings at the north gate",
 	"knock": "Knocking in the service corridor",
+	"three_knocks": "Three knocks · two close, one late",
+	"mimic": "A clipped echo from maintenance",
 	"rumble": "Distant blast",
 	"threat": "Footsteps at the stairs",
 }
@@ -289,7 +291,7 @@ func _sync() -> void:
 	optional_hint.visible = not optional_hint.text.is_empty()
 	countdown.get_parent().visible = Run.chapter == 6
 	var vitals := "HEALTH %03d   /   LIGHT %s %02d%%   /   CELLS %d" % [roundi(Run.health), "ON" if Run.lamp else "OFF", roundi(Run.power), Run.inventory.cell]
-	if Run.flags.get("arm", false):
+	if Run.chapter == 5 and Run.flags.get("arm", false):
 		vitals += "   /   AMMO %d" % Run.inventory.ammo
 	if Run.inventory.dressings > 0 or Run.health < 100:
 		vitals += "   /   DRESSINGS %d" % Run.inventory.dressings
@@ -505,6 +507,9 @@ func _ending() -> void:
 	var credits := _button(rail, "Credits", func() -> void: _show_credits("ending"), true)
 	_button(rail, "Return to title", Run.to_menu)
 	_focus.call_deferred(credits)
+	modal.modulate.a = 0.0
+	var reveal := create_tween()
+	reveal.tween_property(modal,"modulate:a",1.0,0.65).set_trans(Tween.TRANS_SINE)
 
 func _show_credits(from: String) -> void:
 	credits_return = from

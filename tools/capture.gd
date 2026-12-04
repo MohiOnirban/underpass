@@ -3,6 +3,7 @@ extends Node
 ## Chapter and camera placement are staged. Progression is tested separately.
 var directory := ""
 var game
+var recorder := AudioEffectRecord.new()
 
 func _ready() -> void:
 	directory = OS.get_environment("UNDERPASS_CAPTURE_DIR")
@@ -15,6 +16,11 @@ func _ready() -> void:
 	call_deferred("_shoot")
 
 func _shoot() -> void:
+	# Staged photos ignore physical mouse movement. The input check temporarily restores normal dispatch.
+	game.player.set_process_unhandled_input(false)
+	recorder.format = AudioStreamWAV.FORMAT_16_BITS
+	AudioServer.add_bus_effect(0,recorder)
+	recorder.set_recording_active(true)
 	await _settle(16)
 	await _frame("01-title")
 	Run.start_new()
@@ -37,6 +43,7 @@ func _shoot() -> void:
 	await _settle(7)
 	await _frame("05-maintenance")
 	await _captured_input()
+	game.player.set_process_unhandled_input(false)
 	_stage(6,"winch")
 	Run.flags.arm = true
 	Run.flags.stabilize = true
@@ -44,8 +51,49 @@ func _shoot() -> void:
 	_place(Vector3(-1.4,0.02,-10.6),Vector3(1.0,1.05,-16.7))
 	await _settle(18)
 	await _frame("06-north-gate")
-	print("Captured six integrated viewport frames to ",directory)
+	_stage(4,"fuse")
+	_place(Vector3(12.72,0.02,-7.80),game.level.station_target("register"))
+	Run.lamp = true
+	Run.changed.emit()
+	await _settle(15)
+	game.player.camera.look_at(game.level.station_target("register"))
+	await _frame("07-collection-register")
+	_stage(7,"exit")
+	game.cast.call("_reset_to_checkpoint")
+	_place(Vector3(5.80,0.01,-6.94),game.cast.ivo.global_position + Vector3.UP * 1.10)
+	await _settle(15)
+	game.player.camera.look_at(game.cast.ivo.global_position + Vector3.UP * 1.35)
+	await _frame("08-return")
+	if not _measure_audio():
+		get_tree().quit(4)
+		return
+	print("Captured eight integrated viewport frames to ",directory)
 	get_tree().quit()
+
+func _measure_audio() -> bool:
+	recorder.set_recording_active(false)
+	var mix := recorder.get_recording()
+	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
+	if mix == null or mix.data.size() < 4096:
+		push_error("Game mix recording did not contain enough samples.")
+		return false
+	var pcm: PackedByteArray = mix.data
+	var peak := 0.0
+	var squares := 0.0
+	var channels := 2 if mix.stereo else 1
+	# Analyze every eighth stereo frame to keep evidence capture fast.
+	var count := 0
+	for offset in range(0,pcm.size()-channels*2+1,channels*16):
+		for channel in range(channels):
+			var value := float(pcm.decode_s16(offset+channel*2))/32768.0
+			peak = maxf(peak,absf(value))
+			squares += value*value
+			count += 1
+	print("Recorded game output: %d Hz, %d channels, %.2f seconds, peak %.4f, RMS %.5f." % [mix.mix_rate, channels, mix.get_length(), peak, sqrt(squares/float(count))])
+	if peak < 0.002:
+		push_error("Master audio mix was silent during the graphical run.")
+		return false
+	return true
 
 func _stage(ch: int, id: String) -> void:
 	for i in range(Run.Book.BEATS.size()):
@@ -53,6 +101,7 @@ func _stage(ch: int, id: String) -> void:
 		if beat.ch == ch and beat.id == id:
 			Run.chapter = ch
 			Run.step = i
+			game.interface.sound_caption_time = 0.0
 			Run.speaker = ""
 			Run.words = ""
 			Run.set_mode("play")
@@ -80,6 +129,7 @@ func _frame(stem: String) -> void:
 		get_tree().quit(2)
 
 func _captured_input() -> void:
+	game.player.set_process_unhandled_input(true)
 	_stage(5,"defend")
 	Run.flags.arm = true
 	Run.inventory.ammo = 4

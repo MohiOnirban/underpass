@@ -208,7 +208,8 @@ func animate(delta: float, pace: float, action: String, blend := 0.0, snap := fa
 	var amount := 1.0 if snap else 1.0 - exp(-delta * 13.0)
 	_recoil = move_toward(_recoil, 0.0, delta * 3.6)
 	var crouch := action in ["hide", "flinch"]
-	var work := action == "work"
+	var braced := action == "brace"
+	var work := action == "work" or braced
 	var is_shade := _kind == "shade"
 	_hips.position.y = lerpf(_hips.position.y, _pelvis_height(crouch, pace, step, breath), amount)
 	_chest.rotation.x = lerpf(_chest.rotation.x, 0.42 if crouch else (0.21 if work else (0.24 if is_shade else pace * 0.11)), amount)
@@ -227,6 +228,11 @@ func animate(delta: float, pace: float, action: String, blend := 0.0, snap := fa
 			elbow = -0.79
 			leg = -1.25 + gait * 0.23
 			knee = 1.94 + maxf(0.0, -gait * 0.18)
+		elif braced:
+			arm = -0.72 + 0.13 * side + breath * 0.027
+			elbow = -0.82 - 0.14 * side
+			leg = -0.12 if i == 0 else 0.19
+			knee = 0.20 if i == 0 else 0.36
 		elif work:
 			arm = -0.80 + 0.14 * breath * side
 			elbow = -0.86

@@ -16,6 +16,9 @@ const CLIPS := {
 	"breath": [0.93, 86.0, 0.84, 0.17], "rumble": [2.75, 38.0, 0.71, 0.61],
 	"drip": [0.52, 654.0, 0.08, 0.18], "metal": [1.02, 148.0, 0.45, 0.40],
 	"wind": [2.10, 100.0, 0.81, 0.21],
+	"three_knocks": [1.14, 103.0, 0.48, 0.50],
+	"hatch_knocks": [2.70, 103.0, 0.48, 0.50],
+	"ivo_call": [1.24, 164.0, 0.04, 0.36], "mimic": [1.24, 164.0, 0.22, 0.46],
 }
 
 var clips: Dictionary = {}
@@ -87,7 +90,8 @@ func _chapter(_number: int) -> void:
 func _cue(id: String, at: Vector3) -> void:
 	if stopping or not clips.has(id):
 		return
-	var wave: AudioStreamWAV = clips[id]
+	var sample_id := "hatch_knocks" if id == "three_knocks" and Run.chapter == 1 else id
+	var wave: AudioStreamWAV = clips[sample_id]
 	var pitch := pitch_rng.randf_range(0.87, 1.13) if id in ["step", "sprint", "board", "voice", "knock", "drip"] else 1.0
 	if at != Vector3.INF:
 		var source := spatial_pool[next_spatial]
@@ -197,6 +201,29 @@ func _make_clip(id: String) -> AudioStreamWAV:
 			decay = sin(PI * position) * (0.6 + 0.4 * sin(TAU * position * 2.0))
 			tone *= sin(TAU * position * 3.5) * 0.35 + 0.65
 			noise = smooth * 2.9 + rough * 0.11
+		elif id in ["three_knocks","hatch_knocks"]:
+			# A pair close together and a third, slightly delayed, across the tiles.
+			var measure := second - 1.50 if id == "hatch_knocks" and second >= 1.5 else second
+			var since := measure - 0.07
+			if measure >= 0.63: since = measure - 0.63
+			elif measure >= 0.26: since = measure - 0.26
+			decay = 0.0 if since < 0.0 else exp(-since * 23.0) * minf(1.0, since * 510.0)
+			tone = 0.72 * sin(TAU * 109.0 * since) + 0.20 * sin(TAU * 246.0 * since)
+		elif id in ["ivo_call", "mimic"]:
+			# The same four syllable contours accompany the caption. The echo loses its upper harmonics.
+			var syllable := 0
+			if second >= 0.76: syllable = 3
+			elif second >= 0.58: syllable = 2
+			elif second >= 0.32: syllable = 1
+			var start: float = [0.04,0.32,0.58,0.76][syllable]
+			var width: float = [0.22,0.21,0.12,0.37][syllable]
+			var phase := clampf((second-start)/width,0.0,1.0)
+			var pitch: float = [176.0,188.0,162.0,147.0][syllable]
+			if id == "mimic": pitch *= 0.88
+			var fundamental := TAU * pitch * (second-start)
+			decay = pow(maxf(0.0,sin(phase * PI)), 1.6)
+			tone = 0.68 * sin(fundamental) + 0.16 * sin(fundamental * 3.0) + 0.09 * sin(fundamental * 5.0)
+			if id == "mimic": tone *= 0.80 + 0.18 * cos(37.0 * second)
 		elif id == "shot":
 			noise = smooth * 1.9 + grit * 1.05 * exp(-second * 22)
 		elif id == "alarm":

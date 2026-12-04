@@ -17,8 +17,16 @@ check_log "$work/launch.log"
 UNDERPASS_DATA_DIR="$work/contracts-profile" "$engine" --headless --path "$project" --log-file "$work/contracts.log" res://tests/contracts.tscn
 check_log "$work/contracts.log"
 grep -F "PASS contracts " "$work/contracts.log"
-for route in apart together persistence; do
+for route in apart lean-rescue together persistence; do
     "$engine" --headless --fixed-fps 60 --quit-after 45000 --path "$project" --log-file "$work/$route.log" res://tests/walkthrough.tscn -- "$route"
     check_log "$work/$route.log"
     grep -F "PASS $route " "$work/$route.log"
 done
+if [ "$#" -eq 1 ]; then
+    # Copy a previously generated RC1 chapter-seven checkpoint, leaving the original untouched.
+    mkdir "$work/legacy-profile"
+    cp "$1" "$work/legacy-profile/chapter.cfg"
+    UNDERPASS_DATA_DIR="$work/legacy-profile" "$engine" --headless --fixed-fps 60 --quit-after 45000 --path "$project" --log-file "$work/legacy.log" res://tests/walkthrough.tscn -- legacy
+    check_log "$work/legacy.log"
+    grep -F "PASS legacy " "$work/legacy.log"
+fi

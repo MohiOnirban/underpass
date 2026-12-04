@@ -29,3 +29,8 @@ The player starts just outside Passage 04. The story stays between the two stair
 `story/book.gd` holds the ordered beats, optional station visits, rescue dialogue and two finales. Objectives describe physical actions and use the visible place or prop where possible. The shelter offers optional revisits before the player offers to take the watch. Later beats narrow the available actions as the group loses control of the passage.
 
 The fictional city of Orrel, its ferry directions, the character biographies, and the repeating sounds and props were written for UNDERPASS. The target playtime includes reading dialogue, navigating in first person, revisiting the shelter and learning the encounter mechanics. The rescue countdown is reserved for the sealing sequence.
+
+
+## Passage 14 revision
+
+The chapter route above records the baseline. RC2 adopts the [submitted story](process/proposals/2026-12-04/STORY.md). Municipal signs identify Passage 14. Eight people were received and collected in B2; its empty-room entry survives on the closure paperwork. The intruders know that three civilians now occupy the passage and still carry out the order. Ivo's call at supper returns from the maintenance wall. His coat, injured leg and reply under light distinguish him from the sound. The last radio question is answered with the number who escaped.

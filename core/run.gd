@@ -161,7 +161,17 @@ func _dialogue(lines: Array, after: String) -> void:
 func _next_line() -> void:
 	var pair: Array = _queue.pop_front()
 	say(str(pair[0]), str(pair[1]))
-	sfx("voice")
+	var cue := str(pair[2]) if pair.size() > 2 else "voice"
+	var at := Vector3.INF
+	if cue == "ivo_call":
+		var ivo := get_tree().get_first_node_in_group("ivo") as Node3D
+		if ivo: at = ivo.global_position + Vector3.UP * 1.55
+	elif cue == "three_knocks":
+		var passage := get_tree().get_first_node_in_group("passage")
+		if passage:
+			var source := "hatch" if chapter == 1 else ("shade" if chapter == 4 else "winch")
+			at = Vector3(passage.call("anchor", source)) + Vector3.UP
+	sfx(cue, at)
 
 func advance_dialogue() -> void:
 	if mode != "dialogue":
@@ -218,6 +228,8 @@ func _activity(id: String) -> Dictionary:
 
 func prompt_for(id: String) -> String:
 	if mode != "play": return ""
+	if id == "register": return "Read the night register"
+	if id == "order" and chapter >= 5: return "Read the closure order"
 	if chapter == 2 and _can_meet_early(id):
 		return str(_arrival_activity(id).prompt)
 	if id == target(): return str(_beat().prompt)
@@ -230,13 +242,16 @@ func prompt_for(id: String) -> String:
 			"bench": return "Sit beside the lamp"
 			"crates":
 				if not flags.get("prepare",false): return "Make room on the shelves"
-	if chapter == 7 and target() == "exit" and id == "brace" and not flags.get("rescue", false):
-		return "Wedge the timber for Ivo"
+	if chapter == 7 and target() == "exit" and id in ["brace","ivo"] and not flags.get("rescue", false):
+		return "Wedge the timber for Ivo" if id == "brace" else "Help Ivo free his hand"
 	var extra := _optional(id)
 	return "" if extra.is_empty() else str(extra.prompt)
 
 func act(id: String) -> void:
 	if mode != "play" or id.is_empty(): return
+	if id == "register" or (id == "order" and chapter >= 5):
+		open_panel(id)
+		return
 	if chapter == 3 and _home_action(id): return
 	if chapter == 2 and _can_meet_early(id):
 		var arrival := _arrival_activity(id)
@@ -259,12 +274,16 @@ func act(id: String) -> void:
 				return
 		_complete_beat()
 		return
-	if chapter == 7 and target() == "exit" and id == "brace" and not flags.get("rescue", false):
+	if chapter == 7 and target() == "exit" and id in ["brace","ivo"] and not flags.get("rescue", false):
 		if not lamp:
 			say("Ivo", "Light, please. I need to see where my fingers are. [F]")
 			return
+		var cast := get_tree().get_first_node_in_group("cast")
+		if not flags.get("identified_ivo",false) and (cast == null or not cast.call("try_identify_ivo")):
+			say("At the brace", "Aim the light at the courier's red cap. Wait for him to answer.")
+			return
 		flags.rescue = true
-		interaction.emit(id)
+		interaction.emit("brace")
 		sfx("clear")
 		_dialogue(Book.RESCUE_LINES, "")
 		return

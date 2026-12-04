@@ -13,5 +13,5 @@ Creative integration: retain both approved ferry endings; verify a full route th
 
 ### After the verified baseline
 - [x] Preserve all three supplied proposals verbatim and map their impact.
-- [ ] Integrate the narrative and environmental refinements in a subsequent pass, preserving the baseline tag.
-- [ ] Re-run both routes, capture and export a separately versioned refined build.
+- [x] Integrate the narrative and environmental refinements in a subsequent pass, preserving the baseline tag.
+- [x] Re-run both routes, capture and export a separately versioned refined build.

@@ -11,3 +11,8 @@ Recorded 2026-12-04 16:28 CST (Asia/Shanghai). The three neighboring Markdown fi
 | Escape and QA | Keep the existing seal clock, recoverable torch and confirmation at the exit. Preserve the two endings and the same north threshold. | Rerun source routes and fresh-process Continue; add evidence for the learned cue, rescue clarity and headcount. Export and verify any refined build separately. |
 
 The proposed 20–30 minute first-play duration and emotional pacing require a timed human playtest.
+
+
+## Integration outcome
+
+2026-12-04 17:27 CST (Asia/Shanghai). RC1 was published first. RC2 adopted the three proposals in the existing chapter and scene framework. The untouched submitted files remain beside this assessment. The independent runs, RC1-save compatibility, visual review and release-package verification are in the root TEST_REPORT.md.

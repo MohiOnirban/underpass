@@ -14,13 +14,16 @@ const HUMAN_THRESHOLD := Vector3(-1.65, 0, -17.25)
 const HUMAN_SHADOW := Vector3(-1.65, 0.70, -20.17)
 const MARA_SURFACE := Vector3(0.78, 3.05, -27.7)
 const IVO_SURFACE := Vector3(0.10, 3.05, -27.80)
+const SHADE_RETURN := Vector3(12.62, 0, -6.22)
+const SHADE_RECESS := Vector3(13.40, 0, -5.62)
+const IDENTIFICATION_REACH := 3.5
 const CONVERSATIONS := [
 	[["Mara", "Is that your cup or mine?"], ["Ivo", "Depends. Is it empty?"]],
 	[["Ivo", "If the ferry's late, I can tell you which shop has the driest step."], ["Mara", "Put that on the new timetable."]],
 	[["Mara", "Give your ankle a rest. Nobody's waiting for a delivery tonight."], ["Ivo", "Strange to hear that."]],
 ]
 
-enum Figure { HIDDEN, GLIMPSE, HUNT, FOLD }
+enum Figure { HIDDEN, GLIMPSE, HUNT, WATCH, FOLD }
 enum Intruder { HIDDEN, WAIT, SEARCH, ALERT, RETREAT }
 
 var level: Node3D
@@ -42,6 +45,8 @@ var _figure_time := 0.0
 var _light_contact := 0.0
 var _shade_attack := 0.0
 var _shade_hint := false
+var _ivo_call_sent := false
+var _return_echo_sent := false
 var _intruder := Intruder.HIDDEN
 var _intruder_time := 0.0
 var _awareness := 0.0
@@ -56,6 +61,7 @@ var _ending_active := false
 
 
 func _ready() -> void:
+	add_to_group("cast")
 	mara = _make_person("mara", "Mara")
 	ivo = _make_person("ivo", "Ivo")
 	shade = _make_person("shade", "Figure")
@@ -81,6 +87,27 @@ func target_actor(id: String) -> Node3D:
 	return null
 
 
+func try_identify_ivo() -> bool:
+	if Run.mode != "play" or _chapter != 7 or _target != "exit" or Run.flags.get("rescue", false):
+		return false
+	if Run.flags.get("identified_ivo", false):
+		return true
+	if not is_instance_valid(_eyes) or not ivo.visible or ivo.global_position.distance_squared_to(_brace_side()) > 0.56:
+		return false
+	var torso := ivo.global_position + Vector3.UP * 1.25
+	var face := _ivo_voice_point()
+	# The lamp is broad. Catching his jacket, face or shoulder gives the same confirmation.
+	var shoulder := torso + Vector3.RIGHT * 0.17
+	for point: Vector3 in [torso, face, shoulder]:
+		if _in_flashlight(point, 0.81, IDENTIFICATION_REACH):
+			Run.flags.identified_ivo = true
+			Run.say("Ivo", "It's me. I can't pull my boot clear while I'm holding the timber.")
+			Run.sfx("voice", face)
+			Run.changed.emit()
+			return true
+	return false
+
+
 func _make_person(id: String, node_name: String) -> Person:
 	var person := Person.new()
 	person.kind = id
@@ -100,6 +127,10 @@ func _winch_side() -> Vector3:
 
 func _brace_side() -> Vector3:
 	return _anchor("brace") + Vector3(-0.58, 0, -0.49)
+
+
+func _ivo_voice_point() -> Vector3:
+	return ivo.global_position + Vector3.UP * 1.56
 
 
 func _on_mode() -> void:
@@ -167,6 +198,8 @@ func _sync_stage(reset: bool) -> void:
 	if first_in_chapter or reset:
 		_figure = Figure.HIDDEN
 		_intruder = Intruder.HIDDEN
+		_ivo_call_sent = false
+		_return_echo_sent = false
 		if _chapter != 4:
 			shade.set_present(false)
 		if _chapter != 5:
@@ -215,15 +248,9 @@ func _stage_figure(immediate: bool) -> void:
 	_assign(mara, Vector3(-2.20, 0, -2.13), _anchor("switch"), "", immediate)
 	_assign(ivo, IVO_HOME, _anchor("switch"), "hide" if _target != "ivo" else "", immediate, 1.5)
 	if _target == "repel":
-		_figure = Figure.HUNT
-		_figure_time = 0.0
-		_light_contact = 0.0
+		_begin_figure(Figure.HUNT, _anchor("shade"), _anchor("fuse"))
 		_shade_attack = 0.8
 		_shade_hint = false
-		shade.tension = 0.0
-		shade.place(_anchor("shade"), _anchor("fuse"))
-		shade.pose_now("")
-		shade.set_present(true)
 		Run.sfx("knock", shade.global_position)
 	elif _target != "fuse":
 		_figure = Figure.HIDDEN
@@ -257,7 +284,7 @@ func _stage_escape(immediate: bool) -> void:
 	var rescued: bool = Run.flags.get("rescue", false)
 	_assign(mara, _winch_side(), _anchor("winch") + Vector3(0.45, 0, -0.9), "work", immediate, 3.1)
 	_assign(ivo, IVO_SURFACE if rescued else _brace_side(), _anchor("brace") + Vector3(0.0, 0, -1.2),
-		"" if rescued else "work", immediate, 3.2)
+		"" if rescued else "brace", immediate, 3.2)
 	if _chapter == 7 and immediate:
 		mara.pose_now("work")
 
@@ -275,10 +302,12 @@ func _on_interaction(id: String) -> void:
 				_convo_time = maxf(_convo_time, 4.0)
 	elif _chapter == 6:
 		if id == "brace":
-			_assign(ivo, _brace_side(), _anchor("brace") + Vector3(0, 0, -1.2), "work", true)
+			_assign(ivo, _brace_side(), _anchor("brace") + Vector3(0, 0, -1.2), "brace", true)
 		elif id == "winch":
 			_assign(mara, _winch_side(), _anchor("winch") + Vector3(0.45, 0, -0.9), "work", true)
 	elif _chapter == 7 and id == "brace" and Run.flags.get("rescue", false):
+		_figure = Figure.HIDDEN
+		shade.set_present(false)
 		ivo.pose_now("")
 		ivo.go(IVO_SURFACE, 2.86, MARA_SURFACE)
 
@@ -294,7 +323,9 @@ func _physics_process(delta: float) -> void:
 		3: _home_activities(delta)
 		4: _figure_encounter(delta)
 		5: _intruder_encounter(delta)
-		7: _leave_together()
+		7:
+			_return_to_ivo(delta)
+			_leave_together()
 	if Run.mode != "play":
 		return
 	_update_companion(mara, delta)
@@ -356,40 +387,52 @@ func _leave_together() -> void:
 		ivo.go(onward, 3.16, _player.global_position)
 
 
+func _return_to_ivo(delta: float) -> void:
+	if _target != "exit" or Run.flags.get("rescue", false):
+		return
+	if not _ivo_call_sent:
+		_ivo_call_sent = true
+		Run.say("Ivo at the lifting gear", "My boot's caught. I still have the timber.")
+		Run.sfx("ivo_call", _ivo_voice_point())
+	var at := _player.global_position
+	var entrance := _anchor("switch")
+	if not _return_echo_sent and at.x >= entrance.x - 1.4 and absf(at.z - _anchor("shade").z) <= 2.7:
+		_return_echo_sent = true
+		_begin_figure(Figure.WATCH, SHADE_RETURN, entrance)
+		_mimic("At the far wall of maintenance", "…by the light.")
+	elif _figure == Figure.WATCH:
+		_react_to_light(delta)
+	elif _figure == Figure.FOLD:
+		_finish_fold(delta)
+	try_identify_ivo()
+
+
 func _update_companion(person: Person, delta: float) -> void:
 	var posture := person.stance
-	if posture in ["work", "hide"] and not person.arrived(0.72):
+	if posture in ["work", "brace", "hide"] and not person.arrived(0.72):
 		person.stance = ""
 	person.update_motion(delta)
 	person.stance = posture
 
 
 func _figure_encounter(delta: float) -> void:
-	_figure_time += delta
 	if _target != "repel":
+		_figure_time += delta
 		_figure_glimpse()
 		return
 	if _figure == Figure.FOLD:
-		if _figure_time >= 1.10 or (_figure_time > 0.55 and shade.arrived(0.45)):
-			shade.set_present(false)
-			_figure = Figure.HIDDEN
+		if _finish_fold(delta):
 			Run.act("repel")
 		return
 	if _figure != Figure.HUNT:
 		return
+	if _figure_time == 0.0:
+		_mimic("At the far end of maintenance", "Here by the light.")
+	_figure_time += delta
 	var player_at := _player.global_position
 	var distance := shade.global_position.distance_to(player_at)
-	var lit := _in_flashlight(shade.global_position + Vector3.UP * 1.30)
-	if lit:
-		_light_contact = minf(1.21, _light_contact + delta)
-	else:
-		_light_contact = maxf(0.0, _light_contact - delta * 1.55)
-	shade.tension = clampf(_light_contact / 1.21, 0.0, 1.0)
-	if _light_contact >= 1.20:
-		_figure = Figure.FOLD
-		_figure_time = 0.0
-		shade.go(Vector3(13.40, 0, -5.62), 3.6, player_at, "flinch")
-		Run.sfx("shade", shade.global_position)
+	var lit := _react_to_light(delta)
+	if _figure == Figure.FOLD:
 		return
 	if not _shade_hint and _figure_time > 1.85 and Run.words.is_empty():
 		_shade_hint = true
@@ -409,6 +452,42 @@ func _figure_encounter(delta: float) -> void:
 		Run.hurt(22.0)
 
 
+func _begin_figure(state: Figure, at: Vector3, toward: Vector3) -> void:
+	_figure = state
+	_figure_time = 0.0
+	_light_contact = 0.0
+	shade.tension = 0.0
+	shade.place(at, toward)
+	shade.pose_now("")
+	shade.set_present(true)
+
+
+func _mimic(source_caption: String, fragment: String) -> void:
+	Run.sfx("mimic", shade.global_position + Vector3.UP * 1.55)
+	Run.say(source_caption, fragment)
+
+
+func _react_to_light(delta: float) -> bool:
+	var lit := _in_flashlight(shade.global_position + Vector3.UP * 1.30)
+	_light_contact = clampf(_light_contact + (delta if lit else -delta * 1.55), 0.0, 1.2)
+	shade.tension = _light_contact / 1.2
+	if _light_contact >= 1.2:
+		_figure = Figure.FOLD
+		_figure_time = 0.0
+		shade.go(SHADE_RECESS, 3.6, _player.global_position, "flinch")
+		Run.sfx("shade", shade.global_position)
+	return lit
+
+
+func _finish_fold(delta: float) -> bool:
+	_figure_time += delta
+	if _figure_time < 1.10 and (_figure_time <= 0.55 or not shade.arrived(0.45)):
+		return false
+	shade.set_present(false)
+	_figure = Figure.HIDDEN
+	return true
+
+
 func _figure_glimpse() -> void:
 	if _target == "fuse" and _figure == Figure.HIDDEN and _stage_time > 1.35 and _player.global_position.x > 4.15:
 		_figure = Figure.GLIMPSE
@@ -417,19 +496,19 @@ func _figure_glimpse() -> void:
 		shade.place(Vector3(12.36, 0, -6.25), _anchor("switch"))
 		shade.pose_now("")
 		shade.set_present(true)
-		shade.go(Vector3(13.42, 0, -5.48), 3.3, _anchor("switch"))
+		shade.go(SHADE_RECESS, 3.3, _anchor("switch"))
 		Run.sfx("knock", shade.global_position)
 	elif _figure == Figure.GLIMPSE and _figure_time > 0.80:
 		shade.set_present(false)
 
 
-func _in_flashlight(point: Vector3) -> bool:
+func _in_flashlight(point: Vector3, cone := 0.87, reach := 11.5) -> bool:
 	if not Run.lamp or Run.power <= 0.0:
 		return false
 	var offset := point - _eyes.global_position
-	if offset.length_squared() > 132.25 or offset.length_squared() < 0.01:
+	if offset.length_squared() > reach * reach or offset.length_squared() < 0.01:
 		return false
-	return (-_eyes.global_basis.z).dot(offset.normalized()) >= 0.87 and _clear(_eyes.global_position, point)
+	return (-_eyes.global_basis.z).dot(offset.normalized()) >= cone and _clear(_eyes.global_position, point)
 
 
 func _intruder_encounter(delta: float) -> void:

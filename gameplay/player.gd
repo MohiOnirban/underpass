@@ -259,6 +259,7 @@ func _make_tools() -> void:
 	_lamp.light_color = Color(0.82, 0.9, 1.0)
 	_lamp.light_energy = 2.5
 	_lamp.spot_range = 17.0
+	_lamp.shadow_bias = 0.15
 	_lamp.spot_angle = 36.0
 	_lamp.spot_angle_attenuation = 1.7
 	_lamp.position = Vector3(0.12, -0.05, -0.06)

@@ -13,3 +13,8 @@ The final decision trades Mara's strength at the handle against the risk of leav
 See STORY.md for the chapter treatments, CHARACTERS.md for the cast and ARCHITECTURE.md for mechanics.
 
 Two tabletop games share the same social connection. Noughts and crosses uses washers and tin rings. Last Washer is Ivo's game to decide who washes the mugs. Taking either game up again is always optional.
+
+
+## Passage 14 revision
+
+RC2 keeps both table games, the two-connection evening and the original save boundaries. The [revised design](process/proposals/2026-12-04/GAME_DESIGN.md) adds inspectable municipal records and a final identification using the light rule learned earlier. Returning for Ivo uses the existing lamp and timber. The hand crank keeps rescue available when every cell is spent. The design target for a first visit is 20–30 minutes with time to explore and talk; actual first-play duration needs human testing.

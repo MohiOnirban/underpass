@@ -17,3 +17,9 @@ Both physical source routes completed. Graphical testing on Apple M1 caught a HU
 
 ## 2026-12-04 17:15 CST (Asia/Shanghai)
 RC1 passed 746 independent assertions, including two complete routes and fresh-process Continue. Exported the universal macOS ZIP, verified its strict ad-hoc signature and launched its embedded game for 120 graphical frames. The standalone archive checksum and graphical evidence are in TEST_REPORT.md.
+
+## 2026-12-04 17:24 CST (Asia/Shanghai)
+The revised story, readable documents, source-specific calls, light-based identification and both ferry responses are integrated. Independent QA traversed both branches, including an empty-inventory rescue using the crank and a real RC1 chapter-seven checkpoint. Graphical verification captured outgoing stereo audio on the M1 and exercised captured camera movement and firing. Inspecting final evidence and packaging RC2.
+
+## 2026-12-04 17:27 CST (Asia/Shanghai)
+RC2 passed 1,081 independent source assertions, plus both routes and Continue against the exact exported resources (356, 481 and 31 repeated checks). The extracted universal app passed signature and archive validation and launched on Apple M1. Reviewed eight gameplay frames and measured active stereo master output. A real-render A/B isolated flashlight shadow striping; the corrected final captures retain shadows. Release hash and reproduction commands are in TEST_REPORT.md.

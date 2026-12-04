@@ -1,5 +1,6 @@
 extends Node3D
 
+const Papers = preload("res://story/records.gd")
 const SURFACE_SHADER := preload("res://world/surfaces.gdshader")
 
 const ANCHORS := {
@@ -13,6 +14,8 @@ const ANCHORS := {
 	"board": Vector3(-2.1, 0, -0.7),
 	"switch": Vector3(4, 0, -5.6),
 	"fuse": Vector3(11.7, 0, -8.8),
+	"register": Vector3(12.86, 0, -8.60),
+	"order": Vector3(3.45, 0, -14.65),
 	"locker": Vector3(3.1, 0, -11),
 	"cover": Vector3(-3.15, 0, -12.8),
 	"brace": Vector3(9, 0, -7.1),
@@ -48,6 +51,7 @@ var _random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	add_to_group("passage")
 	_random.seed = 170418
 	_region.name = "PedestrianPassage"
 	add_child(_region)
@@ -240,7 +244,7 @@ func _build_access(direction: int) -> void:
 			_light(Vector3(x - side * 0.52, 3.17, direction * zz), Color("92b9cb"), 1.25, 5.0)
 	_box(_region, Vector3(0, 4.03, direction * 18.07), Vector3(10.42, 1.18, 0.78), "concrete", true)
 	var entry_yaw := 0.0 if direction > 0 else PI
-	var text := "04    UNDERPASS" if direction > 0 else "04    NORTH STAIR"
+	var text := "14    UNDERPASS" if direction > 0 else "14    NORTH STAIR"
 	_sign(_region, text, Vector3(0, 4.06, direction * 18.48), Vector2(5.1, 0.60), entry_yaw, "blue")
 	for x in [-4.38, 4.38]:
 		for index in range(5):
@@ -369,6 +373,7 @@ func _build_service() -> void:
 		_box(_region, slot + Vector3(0, 0.031, 0.044), Vector3(0.065, 0.044, 0.043), "red")
 	_sign(_region, "B2  /  WORK LIGHTS", fuse + Vector3(0, 0.31, 0.145), Vector2(0.81, 0.18), 0.0, "paint")
 	_station("fuse", fuse + Vector3(0, -0.02, 0.30), Vector3(1.05, 0.93, 0.15))
+	_paper(_region, "register", Vector3(12.86, 1.49, -9.96), 0.0)
 	var brace := Vector3(9.0, 0.98, -8.40)
 	_box(_region, brace - Vector3.UP * 0.48, Vector3(1.44, 0.96, 0.86), "iron", true)
 	_box(_region, brace + Vector3(0, 0.06, 0.05), Vector3(1.61, 0.14, 0.92), "rust")
@@ -564,6 +569,7 @@ func _wayfinding_stencil() -> void:
 
 
 func _build_crisis() -> void:
+	_paper(_damage, "order", Vector3(4.74, 1.52, -14.65), -PI / 2.0)
 	# Street access is sealed from above when the shelter is found.
 	_south_seal_body = _body(self, Vector3(0, 0.79, 17.86), Vector3(9.65, 1.58, 0.21), 0)
 	_box(_damage, Vector3(0, 0.64, 17.86), Vector3(9.61, 1.28, 0.19), "iron")
@@ -754,6 +760,28 @@ func _sign(parent: Node3D, words: String, position: Vector3, size: Vector2, yaw:
 	backing.rotation.y = yaw
 	var label_point := position + Vector3(0, 0, 0.029).rotated(Vector3.UP, yaw)
 	_label(parent, words, label_point, size.y * 0.40, yaw, Color("e2dfc9"))
+
+
+func _paper(parent: Node3D, id: String, at: Vector3, yaw: float) -> void:
+	var copy: Dictionary = Papers.PAPERS[id]
+	var clip := Node3D.new()
+	clip.name = "CollectionRegister" if id == "register" else "NorthClosureOrder"
+	clip.position = at
+	clip.rotation.y = yaw
+	parent.add_child(clip)
+	_box(clip, Vector3.ZERO, Vector3(1.07, 1.18, 0.045), "timber")
+	_box(clip, Vector3(0,-0.018,0.029), Vector3(1.01, 1.095, 0.012), "cream")
+	_box(clip, Vector3(0,0.535,0.052), Vector3(0.34,0.063,0.024), "iron")
+	var ink := Color("#19262b")
+	_label(clip, copy.office, Vector3(0,0.41,0.038), 0.047, 0, ink)
+	_label(clip, copy.title, Vector3(0,0.302,0.038), 0.073, 0, ink)
+	_box(clip, Vector3(0,0.232,0.037), Vector3(0.87,0.008,0.004), "blue")
+	for i in range(copy.lines.size()):
+		_label(clip, copy.lines[i], Vector3(0,0.162-i*0.076,0.039), 0.039, 0, ink)
+	_label(clip, copy.stamp, Vector3(0,-0.423,0.039), 0.052, 0, Color("#782c27"))
+	var forward := Vector3.BACK.rotated(Vector3.UP,yaw)
+	var extent := Vector3(1.02,1.04,0.07) if is_zero_approx(yaw) else Vector3(0.07,1.04,1.02)
+	_station(id, at + forward * 0.085, extent)
 
 
 func _label(parent: Node3D, words: String, position: Vector3, font_height: float, yaw: float, tint: Color) -> void:

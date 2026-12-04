@@ -29,3 +29,8 @@ The player reaches Passage 14 from the south and can listen, share, repair and l
 The figure borrows a sound the player first heard from people. It retreats from a sustained beam. Its shape and the sound of its movement tell the player when it is near. The scene leaves its origin unresolved.
 
 The people upstairs have ordinary voices and a way of claiming that the shelter is already theirs. Ivo recognizes a mannerism from the shop. The script stays with the civilians' view of the occupation of the passage and the decision to seal it.
+
+
+## Passage 14 revision
+
+The [submitted character direction](process/proposals/2026-12-04/CHARACTERS.md) informed RC2. Mara's last conversation with her daughter concerned a kettle. Ivo remembers playing with his brother; his brother's present whereabouts remain unknown. The red hat, clipped cuff and guarded ankle identify the courier at the brace. The figure repeats a fragment it learned near the shelter.

@@ -1,6 +1,56 @@
 # UNDERPASS release-candidate testing
 
-## Independent gameplay run
+## RC2 independent gameplay run
+
+2026-12-04 17:23 CST (Asia/Shanghai), macOS, Godot 4.7.2.stable.official.ed1daf0bf.
+
+The editor imported the revised project and the configured main scene launched. Two new games completed all seven chapters. A third route rescued Ivo from the unprepared party's own checkpoint. A separate engine process continued from a copy of the chapter-seven checkpoint produced during the original RC1 test run and completed the revised rescue. The isolated run passed **1,081 assertions**, including the compatibility run. Its engine logs contained no script or engine errors.
+
+| Run | Checks | What happened |
+| --- | ---: | --- |
+| Contracts | 34 | Board rules, damage, recovery and malformed-slot rejection passed. |
+| New game, apart | 356 | Skipped the collection register, closure notice, optional preparations and football. Survived in cover, retried the expired seal and confirmed departure with Mara. The radio prompted for party size. Mara began “Thre—”, answered “Two.” and heard the three knocks. |
+| Unprepared chapter-seven rescue | 94 | Continued the preceding route's own chapter checkpoint. Used the last cell, let the lamp drain completely, hand-cranked it and returned to Ivo. Mara reported three. |
+| New game, together | 481 | Read both world documents, played both games and the optional football, defended the group, identified Ivo in the service wing and freed him. Mara reported three. |
+| Fresh-process Continue | 31 | Reloaded the new rescue route's chapter entrance, options, spawn and objective. |
+| Published RC1 checkpoint | 85 | An original RC1 save loaded at the winch with the original objective. The returning figure appeared, the player identified and freed Ivo, and the revised radio exchange completed. |
+
+**Story and environment.** Both street signs read 14. The collection register and closure order were mounted Label3D text with separate physical interaction targets. E opened their matching readable panels. The mounted register, close-up and fuse dialogue agreed on eight received and eight collected or transferred. During integration, the physical register initially recorded six. That mismatch was corrected and retested. The order recorded an empty register, three reported civilians and closure through the ferry cordon. The other route skipped both papers and still reached the ending. The mandatory meal taught Ivo's phrase and shared the biscuits three ways. In the shelter, the player heard the disagreement about staying, Mara's response to Ivo's injury, her last conversation with her daughter and Ivo's memory of his brother.
+
+**Two sound sources.** The harness observed the meal cue at Ivo's position and the returning courier's chapter-seven call at the lifting gear. In chapters four and seven, the repeated fragment appeared in a directional caption and reached a spatial audio emitter at the figure. The recorded source lay more than three metres from the real Ivo. Sustained light repelled the hostile chapter-four figure. On the return to Ivo, directing light at the figure dispersed it without identifying the courier or granting rescue. The alternate waypoint lay nearer to Ivo than to the sound decoy. Interacting in darkness and shining light away from the courier left him unidentified. Aiming at Ivo's visible upper body set the identification flag before E freed him at the brace.
+
+**Checkpoints and resource recovery.** The harness loaded the on-disk save at every chapter transition. All seven chapter starts retained RC1's schema version, beat index and spawn anchor. During the unprepared rescue, the player used no extra food, spare cell pickup or shelf preparation. Waiting out the full lamp charge in chapter seven left the escape open and the seal clock unchanged. An R press restored charge with zero inventory cells. The exit confirmation explained that Ivo remained below and returning for him was possible before departure.
+
+To run the current walkthrough, use `./tests/run.sh`. To include legacy compatibility, pass the path to a **previously generated RC1 chapter-seven QA checkpoint**. The runner copies it into a separate temporary profile.
+
+```sh
+./tests/run.sh /path/to/rc1-qa-profile/chapter.cfg
+```
+
+The legacy input used here came from the isolated RC1 run `underpass-qa.il7eAz`, SHA-256 `337923f1560d5f6e8f5ab1ed97f61a9f79eefb8edfe2967883751c79ad787794`. The final RC2 run printed evidence directory `underpass-qa.2QIGRh`. Each route log recorded its assertion count.
+
+```text
+PASS contracts | 34 checks
+PASS apart | 356 checks | 90 displayed lines (1387 words) | 138.9 m walked | 10257 physics frames | 1.62 s wall
+PASS lean-rescue | 94 checks | 17 displayed lines (225 words) | 66.2 m walked | 30321 physics frames | 4.48 s wall
+PASS together | 481 checks | 103 displayed lines (1562 words) | 235.4 m walked | 6897 physics frames | 2.06 s wall
+PASS persistence | 31 checks | 0 displayed lines (0 words) | 0.0 m walked | 8 physics frames | 0.82 s wall
+PASS legacy | 85 checks | 14 displayed lines (204 words) | 66.2 m walked | 1746 physics frames | 1.17 s wall
+```
+
+The full rescue route took 114.95 simulated seconds with immediate dialogue advancement. Its 1,562 subtitle words exclude close-up panels. These figures measure an automated traversal. A timed first play with a human, subjective audibility and directional recognition, comfort, and emotional pacing remain unverified. The sound checks observed clip generation, captions and world-space routing. The legacy end-to-end run used a chapter-seven RC1 save; the seven-entry compatibility checks observed newly written RC2 slots.
+
+## RC2 exported build and graphical review
+
+On 2026-12-04 at 17:27 CST (Asia/Shanghai), the universal macOS archive passed the ZIP integrity test and its extracted app passed strict ad-hoc code-signature verification. Its own executable launched the embedded game on the M1 GPU, rendered 120 frames and exited cleanly. The archive contains x86_64 and arm64 code, occupies 60,698,743 bytes, and has SHA-256 `d1b7762ee91006d4d31920e172092bc5f2cc01b93416bcdfc564a2f9eaad41ab`.
+
+The matching Godot engine then loaded the extracted app's actual PCK from a separate temporary directory. The external walkthrough driver exercised both complete branches and fresh-process Continue against those packaged resources. All 356 apart, 481 together and 31 persistence checks passed. Reproduce with `sh tests/packed_routes.sh build/rc2/UNDERPASS.app`. The release executable itself disallows external scene overrides; its graphical launch was verified separately.
+
+Eight 1280 × 720 game-window captures were inspected in [evidence/](evidence/). Controlled comparisons isolated diagonal striping on the gate and maintenance wall to the flashlight's shadow bias. Increasing it removed the bands while retaining shadows. A captured mouse-motion event rotated the view and a left-button event spent one round. The master bus produced 6.04 seconds of 48 kHz stereo audio in this graphical run, with peak 0.4226 and RMS 0.02786 relative to full scale.
+
+The captures use reproducible chapter and camera placement in the shipping scene. Actual progression is covered by the separate walking tests. First-time human play duration, emotional pacing, headphone localization, motion comfort, Intel hardware and downloaded-app Gatekeeper behavior remain manual verification items.
+
+## RC1 independent gameplay run
 
 2026-12-04 16:29 CST (Asia/Shanghai), macOS, Godot 4.7.2.stable.official.ed1daf0bf.
 

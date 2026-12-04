@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Close-up views of the small things people do with their hands in the passage.
 
+const Papers = preload("res://story/records.gd")
 const Company = preload("res://core/company.gd")
 const INK := Color("#152526")
 const PAPER := Color("#e8dfc7")
@@ -64,6 +65,7 @@ func _refresh() -> void:
 		"fuse": _power_box()
 		"winch": _winch()
 		"exit": _departure()
+		"register", "order": _read_paper()
 	var back := _button("Step away", Run.leave_panel)
 	back.grab_focus()
 	if Run.chapter == 6:
@@ -107,6 +109,12 @@ func _button(title: String, callback: Callable, parent: Container = null) -> But
 	if parent == null: rows.add_child(b)
 	else: parent.add_child(b)
 	return b
+
+func _read_paper() -> void:
+	var copy: Dictionary = Papers.PAPERS[Run.panel_id]
+	_heading(copy.office, copy.title)
+	for words: String in copy.lines: _text(words,19)
+	_text(copy.stamp,17,BRASS)
 
 func _company() -> void:
 	if Run.panel_id == "mara":

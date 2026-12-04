@@ -11,7 +11,7 @@ const TOPICS := {
 			"label": "Ask about the watch on her wrist",
 			"opening": "Mara turns her wrist. The second hand doesn't move. “It's my daughter's. She lent it to me for a week about six years ago.”",
 			"replies": [
-				["“Did you ever give it back?”", "“I tried when she left. She said she'd need something to come and fetch.”", "Mara winds the crown a fraction. “When I tell her it stopped, she'll say that's one more reason.”"],
+				["“Did you ever give it back?”", "“I tried when she left. She said she'd need something to come and fetch.”", "Mara winds the crown a fraction. “Then I told her the kettle she'd packed was too small. That was the last thing we talked about.”"],
 				["“What time did it stop?”", "“Twenty past four. I was at the corner thinking I could get bread before the shop closed.”", "She turns the face inward. “For weeks I'd check it when I was late. I still do, sometimes.”"],
 			],
 		},
@@ -29,7 +29,7 @@ const TOPICS := {
 			"label": "Ask about his younger brother",
 			"opening": "Ivo traces a small circle in the dust with a washer. “My brother's taller than me now. I still try to stand in front of him in photos.”",
 			"replies": [
-				["“Where is he these days?”", "“He went to our aunt when the trams stopped. Sent me a picture of a burnt pancake so I knew he'd made it.”", "Ivo turns the washer over. “I keep meaning to tell him I know how to make one that colour, too.”"],
+				["“Where is he these days?”", "“He sent me a picture of a burnt pancake from our aunt's when the trams stopped. Nothing since the lines went down.”", "Ivo turns the washer over. “I still have the picture. I wouldn't want him to think I was laughing at it.”"],
 				["“Did he ride with you?”", "“He'd take the bell off my bike in the morning. When I got home, it would be on the table beside my plate.”", "Ivo taps the washer. “I'd ring it and he'd bring in his own plate and pretend he'd only just got hungry.”"],
 			],
 		},

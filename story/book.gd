@@ -23,9 +23,9 @@ const BEATS: Array = [
 		"objective": "Check the radio in the passage.",
 		"prompt": "Turn the radio dial",
 		"lines": [
-			["Radio", "This is Orrel Municipal Service. The north ferry is picking up from the furniture depot. Use the lower streets."],
-			["Radio", "Tell the attendant how many people are in your party. Keep the loading ramp clear."],
-			["Passage", "Two knocks reach you from behind. After a moment, a third."],
+			["Radio", "North ferry evacuation. State the number of people travelling in your party."],
+			["Radio", "This is Orrel Municipal Service. Pickup at the furniture depot. Take the lower streets and keep the loading ramp clear."],
+			["Passage", "Three knocks reach you from behind. A pause. Then three more.", "three_knocks"],
 		],
 	},
 	{
@@ -45,7 +45,7 @@ const BEATS: Array = [
 		"lines": [
 			["Ivo", "It's a twenty-three-year-old ankle and it turned all by itself, thanks."],
 			["Mara", "He was trying to get his bike through a bus shelter."],
-			["Ivo", "I was trying to get you through. The bike was there for morale."],
+			["Ivo", "I was holding the broken frame up so she could get through. That's where I caught my foot. The bike was there for morale."],
 			["Ivo", "There's a shop upstairs where I used to wait out the rain. I knocked today and the shopkeeper told me to go. Took me a second to see the men behind him."],
 			["Mara", "Then let's eat where he can't see us."],
 		],
@@ -63,9 +63,9 @@ const BEATS: Array = [
 		"objective": "Open one of the tins at the table.",
 		"prompt": "Share a tin of pears",
 		"lines": [
-			["Ivo", "My delivery bag has two biscuits in it. I can put them in the middle."],
-			["Mara", "How many people were expecting biscuits?"],
-			["Ivo", "One. But I made excellent time."],
+			["Ivo", "Here by the light.", "ivo_call"],
+			["Passage", "Ivo pats the space beside the lamp. He breaks his two biscuits over the open tin lid, makes three piles and nudges one toward each of you."],
+			["Ivo", "Congratulations. We're officially a restaurant."],
 			["Mara", "Leave the big piece. The one who found it gets the big piece."],
 		],
 	},
@@ -74,8 +74,11 @@ const BEATS: Array = [
 		"objective": "Make yourself at home. There’s a game on the table, a spare tin for Ivo and a place beside Mara.",
 		"prompt": "Take the first watch",
 		"intro": [
-			["Mara", "There's room on the bench. Or sit with him, if you've got the patience for that game of his."],
-			["Ivo", "One of us has to teach the rules properly. You can wander. We'll be here."],
+			["Mara", "The ferry's still taking people. We should go while there's a way through."],
+			["Ivo", "Can we sit a little longer? This is the first place today I've had my shoe off without wishing it was back on."],
+			["Mara", "Here. Put your foot up. The lace is cutting across the swelling."],
+			["Ivo", "I'll listen for the next ferry notice. You can stop checking your watch for a minute."],
+			["Mara", "There's room on the bench. Or sit with him, if you've got the patience for his game."],
 		],
 		"lines": [],
 	},
@@ -84,12 +87,12 @@ const BEATS: Array = [
 		"objective": "Investigate the noise at the maintenance entrance.",
 		"prompt": "Try the maintenance light switch",
 		"intro": [
-			["Passage", "Two knocks come from the maintenance corridor. You wait for the third. It comes from much closer."],
+			["Passage", "Three knocks come from the maintenance corridor. The last is closer than the first two.", "three_knocks"],
 		],
 		"lines": [
-			["Mara", "It did that while you were sitting with us. I thought it was the water main cooling down."],
-			["Ivo", "My ball was under the table. It's at the door now."],
-			["Mara", "The spare cell is by the fuse box. Take it with you in case the lamp goes."],
+			["Mara", "Same knock you made at the hatch, Ivo. I thought it was the water main cooling down."],
+			["Ivo", "I'm right here. My ball was under the table. It's at the door now."],
+			["Mara", "The spare cell is by the fuse box. Keep the beam ahead of you."],
 		],
 	},
 	{
@@ -97,8 +100,10 @@ const BEATS: Array = [
 		"objective": "Find the spare flashlight cell by the fuse box.",
 		"prompt": "Pick up the spare cell",
 		"lines": [
-			["Passage", "The fuse cover is warm. Three fresh marks cut through the paint on the inside of the door."],
-			["Ivo", "Is that you at the door? I can't see your face from here."],
+			["Collection register", "PASSAGE 14. Temporary holding. Eight received. Eight collected. Room empty."],
+			["Mara", "I used to sign those sheets at work. They moved the dead here to wait for the collection lorry. 'Room empty' means they took the last of them away."],
+			["Ivo", "There was something bent over the bodies by the shop. I thought it would stay with them."],
+			["Passage", "Three fresh gouges cut through the paint on the inside of the door. They are wider than your hand."],
 		],
 	},
 	{
@@ -114,9 +119,9 @@ const BEATS: Array = [
 		"objective": "Return to Ivo in the living area.",
 		"prompt": "Check on Ivo",
 		"lines": [
-			["Ivo", "You were gone about fourteen seconds. I counted. I keep thinking I've left a whole evening out."],
+			["Ivo", "It said 'by the light.' I only said that once, at supper."],
 			["Ivo", "Can I stand where you're standing for a bit? The light reaches the floor there."],
-			["Mara", "We can pull the table closer to the lamp. Give me that end."],
+			["Mara", "It backed away when you held the beam steady. We'll pull the table closer to the lamp. Give me that end."],
 		],
 	},
 	{
@@ -125,6 +130,7 @@ const BEATS: Array = [
 		"prompt": "Take the pistol, cartridges and dressing",
 		"intro": [
 			["Street", "Voices at the north entrance. One says, 'There's a light.' Another comes down a step."],
+			["Mara", "Three civilians down here. One of us can't make the steps on his own."],
 		],
 		"lines": [
 			["Mara", "Ivo. Leave the tin on the table. Put it down slowly."],
@@ -137,9 +143,9 @@ const BEATS: Array = [
 		"objective": "Get behind the shelter's cover and crouch [C or Ctrl].",
 		"prompt": "Signal Mara and Ivo to stay down",
 		"lines": [
-			["Handset", "Depot command. Families are reaching the ferry under the cordon. Close the pedestrian cuts before the next crossing."],
-			["Intruder", "There are people using this one."],
-			["Handset", "Then bring them up. The route closes either way."],
+			["Handset", "North detail. Seal the underground cuts to contain the things following the dead. No civilians through the cordon to the ferry."],
+			["Intruder", "Passage 14. The sheet says empty. I've got three people down here."],
+			["Handset", "That count was taken when collection cleared the room. Bring them up if they'll come. Seal Passage 14 either way."],
 			["Intruder", "Friend. We can see where your light is. Come up the stairs."],
 			["Ivo", "He's coming down anyway."],
 		],
@@ -158,7 +164,7 @@ const BEATS: Array = [
 		"prompt": "Check on Mara",
 		"lines": [
 			["Mara", "Present. Ivo?"],
-			["Ivo", "Present. Just give me a second with my shoe."],
+			["Ivo", "Present. Give me a second. I can't get my heel down in this shoe."],
 			["Mara", "I can smell wet cement. They used to seal old flood gates with quick-setting grout. If they're doing the same upstairs, the north gate is our last way out."],
 			["Ivo", "Okay. Where do you want me?"],
 		],
@@ -188,7 +194,7 @@ const BEATS: Array = [
 		"prompt": "Crank the north gate open",
 		"lines": [
 			["Mara", "Pull again. Yes. That's street air coming through."],
-			["Ivo", "Mara? The timber's moved. I'm still here."],
+			["Ivo", "Mara? The timber's moved onto my boot. My bad ankle's caught. I'm still holding the gear."],
 		],
 	},
 	{
@@ -197,7 +203,7 @@ const BEATS: Array = [
 		"prompt": "Ask Mara where Ivo is",
 		"lines": [
 			["Mara", "He's still holding the gate gear. If he lets go now, it'll drop. I can keep this handle down while you wedge the timber."],
-			["Mara", "My hand is going numb. I can hold for one trip back. Take the light and wedge his timber. I'll stay with the handle."],
+			["Mara", "My hand's going numb. I can hold for one trip back. Take your lamp. Look for his red hat beside the brace. Get him in the beam before you go for the timber."],
 			["Ivo", "If her hand goes, get her out. Promise me that much."],
 			["Mara", "Or take me up now. Once we're through, the gate will settle. We can't come down again."],
 		],
@@ -231,7 +237,8 @@ const HOME_ACTIVITIES: Array = [
 			["Passage", "For a while there's just the warm lamp and Ivo folding a tin lid flat."],
 			["Mara", "I used to take my daughter down here on Sundays. There was a puddle that looked about an inch deep. It went right over both her boots."],
 			["Mara", "She made me go in too. Walked home in our socks with the boots in a shopping bag."],
-			["Mara", "She's in a town upriver now. I catch myself saving that story for when I see her. As if she wasn't there."],
+			["Mara", "Last I heard she was upriver. The last thing I said was that the kettle she took was too small. We'd been arguing about it since she put it in the bag."],
+			["Mara", "I keep practising how to ask her if it boils all right. I ought to ask how she is first."],
 		],
 	},
 	{
@@ -239,7 +246,7 @@ const HOME_ACTIVITIES: Array = [
 		"objective": "Play a round of noughts and crosses with Ivo.",
 		"prompt": "Play noughts and crosses",
 		"lines": [
-			["Ivo", "I had a piece of cardboard like this on my delivery route. One game per customer. Good for tips. Terrible for delivery times."],
+			["Ivo", "My brother always said I cheated at this. I'd show him where to put his washer, he'd win, and he'd still tell me I'd cheated."],
 			["Ivo", "Leave it set up. I want a rematch after breakfast."],
 		],
 	},
@@ -320,21 +327,23 @@ const OPTIONALS: Dictionary = {
 }
 
 const RESCUE_LINES: Array = [
-	["Ivo", "Can you hold the beam here? I need to see which way to take my hand out."],
+	["Ivo", "Can you bring the light down to my boot? If the wood holds there, I can pull my foot sideways."],
 	["Ivo", "There. I can let go now. Go ahead of me. I'll keep one hand on the back of your coat."],
 ]
 
 const ENDING_LINES: Dictionary = {
 	"together": [
-		["Street", "At the mouth of the stairs, the wind smells of the river. Three people stop under a strip of unlit shop signs."],
-		["Mara", "Which way did the ferry say?"],
-		["Ivo", "River on your left. Three of us. I'll remember the number if you remember the street."],
-		["Street", "He leans on you for the first step and on Mara for the next."],
+		["Street", "Ivo leans on you for the first step and on Mara for the next. Under the dark shop signs, the wind smells of the river."],
+		["Radio", "State the number of people travelling in your party."],
+		["Mara", "Three."],
+		["Ivo", "Apparently, none of us knows how to walk properly."],
 	],
 	"apart": [
 		["Street", "Wind lifts the dust out of the north stair. Mara holds your sleeve until the gate settles."],
-		["Mara", "Furniture depot. They asked how many to put down."],
-		["Street", "She listens for the three knocks. Somewhere down the block a loose sign strikes a window twice."],
-		["Mara", "Come on. I know the way."],
+		["Radio", "State the number of people travelling in your party."],
+		["Mara", "Thre—"],
+		["Mara", "Two."],
+		["Street", "Three faint knocks come from below. Mara keeps her hand on your sleeve and listens.", "three_knocks"],
+		["Mara", "Furniture depot. River on our left."],
 	],
 }
