@@ -8,7 +8,7 @@ A single-player, offline first-person story set in Orrel’s Passage 14. You fin
 
 ## Play on macOS
 
-Download **UNDERPASS-macOS-1.1.0-rc1.zip** from the [release page](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1). Extract the archive and open **UNDERPASS.app**. This release candidate is ad-hoc signed. If macOS asks for approval, use the app-specific **Open Anyway** control in System Settings → Privacy & Security after trying to open it.
+Download **UNDERPASS-macOS-1.1.0-rc1.zip** from the [release page](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1). Extract the archive and open **UNDERPASS.app**. This release candidate is ad-hoc signed and unnotarized. Gatekeeper rejected it in a command-line assessment. After attempting to open the downloaded app, use the app-specific **Open Anyway** in **System Settings → Privacy & Security** if macOS blocks it. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
 Choose **New game** to start at the south stairs. **Continue** restores the start of the most recent chapter. Progress and settings are stored locally. You can return to the title and revisit the last chapter to see the other ending.
 

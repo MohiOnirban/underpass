@@ -44,7 +44,7 @@ Reducing the table lantern’s specular contribution to 0.12 brought back wood g
 
 2026-12-05 00:05 CST (Asia/Shanghai). Godot 4.7.2, Apple M1, 1280 × 720 window. The universal ad-hoc signed app was extracted from the release archive and passed strict signature verification and ZIP integrity verification. Its own executable started with Metal Forward+ and ran for 180 frames. Inspection of the PCK found 221 logical resources and the configured main scene. Private saves, art references, screenshots and developer drivers were excluded.
 
-`UNDERPASS-macOS-1.1.0-rc1.zip` is 205,492,594 bytes, SHA-256 `a0aac2398d30aab3ca48d91fd9c715bff6ed3369a9ffb6d99fe8be75f92ab289`. The enclosed PCK SHA-256 is `b9dc203cc9c1943d1a77b5727214c170cd1fcd258cb30540efd70d6934d9a906`.
+`UNDERPASS-macOS-1.1.0-rc1.zip` is 205,492,594 bytes, SHA-256 `a0aac2398d30aab3ca48d91fd9c715bff6ed3369a9ffb6d99fe8be75f92ab289`. A public HTTP range request to the GitHub asset returned 206 and the ZIP header. GitHub reported an uploaded asset with identical byte length and SHA-256. The signed bundle passed `codesign --verify --deep --strict`. The read-only `spctl --assess --type execute` returned “rejected” (3) for this unnotarized ad-hoc build. The player guide links the app-specific first-launch procedure. The enclosed PCK SHA-256 is `b9dc203cc9c1943d1a77b5727214c170cd1fcd258cb30540efd70d6934d9a906`.
 
 **Packaged game.** The extracted PCK independently passed the apart route (410 checks), together route (597) and a new-process Continue (31), for 1,038 checks. Log set `underpass-pack.buRi6r`. The ten [captured frames](evidence/) use the shipping PCK and its actual viewport. Graphical input rotated the captured camera, fired one round, and placed a washer that Ivo answered. The master mix produced 5.26 seconds of 48 kHz stereo, peak 0.3933 and RMS 0.03040. The tests used temporary profiles.
 
@@ -66,6 +66,10 @@ sh tests/packed_routes.sh build/art-rc1/UNDERPASS.app
 sh tools/render_review.sh photos build/art-rc1/UNDERPASS.app /tmp/underpass-review-photos
 sh tools/render_review.sh timings build/art-rc1/UNDERPASS.app /tmp/underpass-review-timings
 ```
+
+### Rebuilding the art from source
+
+2026-12-05 00:12 CST (Asia/Shanghai). The authoring tools ran against cached, licensed originals in temporary output directories. On this Mac, Blender 5.3 reproduced the four shipping character GLBs byte-for-byte. All 48 environment GLBs and JPEGs also matched. Re-fetching the three pinned rusty-metal inputs reproduced their output maps, and modifying a cached source caused checksum validation to fail. The equipment recipe reproduced the four hand-pose GLBs and nine texture maps byte-for-byte. The flashlight and sidearm had identical positions, normals and indices. Their largest UV difference was 5.96 × 10⁻⁸. Godot 4.7.2 loaded all six regenerated equipment scenes and resolved 27 material texture references. The playable release and its checksum were unchanged by these source-tool checks.
 
 ## RC2 independent gameplay run
 

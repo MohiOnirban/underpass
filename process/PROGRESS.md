@@ -38,3 +38,9 @@ Independent QA completed 1,251 source checks on the first exported art candidate
 
 ## 2026-12-05 00:05 CST (Asia/Shanghai)
 The final signed build passed signature and archive checks, launched its own executable on M1, and passed another 1,038 checks against its PCK. Independent source QA passed 1,251 checks including the genuine RC1 save. Reviewed ten fresh 1280 × 720 game frames and compared all three renderers and the low profile on the same PCK. A measured lantern adjustment reduced near-white pixels beside the playing grid by 67%. The archive checksum, frame timings, input, audio and known visual limitations are in [the final test report](../TEST_REPORT.md#mac-art-release-and-renderer-verification). Assets, code and the art-direction checkpoint are on main at 8ab3255. Release candidate v1.1.0-rc1 is ready for GitHub publication.
+
+## 2026-12-05 00:07 CST (Asia/Shanghai)
+Published [v1.1.0-rc1](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1) at 3f0448c. GitHub reports the Mac ZIP uploaded with the same SHA-256 and all 205,492,594 bytes as the locally tested bundle. A separate source-only checkpoint will retain the portable Blender and material preparation recipes for later art work.
+
+## 2026-12-05 00:12 CST (Asia/Shanghai)
+Retained the Blender and scan preparation recipes in tools/characters/, tools/environment/ and tools/equipment/. The regenerated cast and 48 environment resources matched the release bytes. Godot independently loaded all regenerated equipment, with only sub-texel floating-point differences on the flashlight and sidearm UVs. See [the authoring verification](../TEST_REPORT.md#rebuilding-the-art-from-source). Verified that the public release link serves ZIP bytes without authentication. The unnotarized app passes strict signing validation and is rejected by a Gatekeeper command-line assessment. README.md now includes Apple’s per-app first-launch instructions.

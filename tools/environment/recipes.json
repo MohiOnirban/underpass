@@ -1,0 +1,42 @@
+{
+  "materials": {
+    "asphalt_05": {"download": "1k", "max_pixels": 1024},
+    "chipped_concrete": {"download": "1k", "max_pixels": 1024},
+    "concrete_wall_004": {"download": "2k", "max_pixels": 1536},
+    "denim_fabric_04": {"download": "1k", "max_pixels": 1024, "maps": ["color", "normal"]},
+    "long_white_tiles": {"download": "2k", "max_pixels": 1536},
+    "red_brick": {"download": "1k", "max_pixels": 1024},
+    "rusty_painted_metal": {"download": "1k", "max_pixels": 1024},
+    "weathered_planks": {"download": "2k", "max_pixels": 1024},
+    "worn_tile_floor": {"download": "2k", "max_pixels": 1536}
+  },
+  "props": {
+    "basket": {"asset": "wicker_basket_02", "max_pixels": 512},
+    "boots": {"asset": "rubber_boots", "max_pixels": 512, "node": {"contains": "dirt"}},
+    "bowl": {"asset": "wooden_bowl_01", "max_pixels": 512},
+    "caged_sconce": {"asset": "industrial_caged_sconce", "max_pixels": 512, "node": {"exact": "industrial_caged_sconce_a"}},
+    "cassette_player": {"asset": "portable_cassette_player", "max_pixels": 512},
+    "closed_case": {"asset": "old_military_crate", "node": {"suffix": "_a"}},
+    "cup": {"asset": "tea_set_01", "max_pixels": 512, "node": {"suffix": "cup_small_01"}},
+    "fluorescent": {"asset": "mounted_fluorescent_lights", "max_pixels": 512, "node": {"suffix": "_a"}},
+    "folding_stool": {"asset": "folding_wooden_stool"},
+    "ladder": {"asset": "wooden_ladder", "max_pixels": 512},
+    "lantern": {"asset": "wooden_lantern_01", "amber_glass": true},
+    "open_case": {"asset": "old_military_crate", "node": {"suffix": "_b"}},
+    "pillow": {"asset": "throw_pillows_01", "max_pixels": 512, "node": {"suffix": "pillow02"}, "reset_rotation": true},
+    "rusted_tin": {"asset": "can_rusted", "max_pixels": 512},
+    "saucer": {"asset": "tea_set_01", "max_pixels": 512, "node": {"suffix": "saucer_circular_03"}},
+    "shelter_table": {"asset": "WoodenTable_01"},
+    "shelves": {"asset": "steel_frame_shelves_03"},
+    "suitcase": {"asset": "vintage_suitcase", "max_pixels": 512, "node": {"contains": "_01_"}},
+    "thermos": {"asset": "modified_thermos", "max_pixels": 512},
+    "toolbox": {"asset": "metal_toolbox"},
+    "utility_box": {"asset": "utility_box_01", "max_pixels": 512}
+  },
+  "photos": {
+    "kuba_rug": {
+      "source": "met-448422-original.jpg",
+      "filter": "perspective=x0=113:y0=139:x1=2054:y1=146:x2=49:y2=3856:x3=2049:y3=3921:sense=source:interpolation=cubic,crop=2050:3940,scale=900:1560:flags=lanczos"
+    }
+  }
+}

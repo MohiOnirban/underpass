@@ -1,0 +1,27 @@
+{
+  "charactercreator": {
+    "revision": "852e48f316b90a0937234886630e4fb4cdfd1f78",
+    "files": {
+      "base_body_anim.glb": "0eb271d4adea12b7f6bb1d4d8f7398db702f9449479be559ab9f019b5ab30b0f",
+      "base_body.joints.json": "47c40fcaeb9f089f0f32ba781e2a0ac7d7a925a47b6db3c46102f0091a53a839",
+      "clothing_jacket.glb": "22c489abb90fa3af3381948a91016ae2fa5dc5ab1c1152721527ac74c70e9dbd",
+      "clothing_hoodie.glb": "264ad136179ac35326a273116652cf44badc189f6c78f09d188ecda19b3fd969",
+      "clothing_jeans.glb": "dac0e90aba219415e895eed0e471c0a9aab6b53f8870be1f8dfd41cd89c25d11",
+      "clothing_boots.glb": "ca9bd57f279006c5114cc47fbbc8143d0e53ac5ddb9b40c78099a53a0c904895",
+      "clothing_shoes.glb": "ea483876a6de5d51bf9fef16e1fd1e8957573398eab3321870d93af8c7dbc9a2",
+      "hair_ponytail01.glb": "944efb6fb4bc223017697d4838ba27ec95c58866f2c98eac661e32f50467ebed",
+      "hair_short04.glb": "ee2b27b2a004297ed5150edb7f6dc321e22cb87a30b5b7dcea582e1cf4789598",
+      "hair_short02.glb": "eb341c197acf3948dac1f41f7722e9dad31018149541504a13ebcc8b6aa9d5aa"
+    }
+  },
+  "makehuman": {
+    "files": {
+      "skins/middleage_caucasian_female/middleage_caucasian_female.mhmat": "c01a42ea64ca4207558f5af8eb0991794934e3aaadebba1613c0a6e90d2afa29",
+      "skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png": "bcb9c2c8ace23880bc4407602a249abbcf4608b6ba0894e423b031913012a363",
+      "skins/middleage_caucasian_male/middleage_caucasian_male.mhmat": "113326b7670cb273610314b91e2597b228711adf5f0666660b16fef269bfbe72",
+      "skins/middleage_caucasian_male/middleage_lightskinned_male_diffuse.png": "3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb",
+      "skins/young_caucasian_male/young_caucasian_male.mhmat": "6eda60b07ff2afbde078a2535ef3913593d84e9de92b2eb76c30f396a181fe2e",
+      "skins/young_caucasian_male/young_lightskinned_male_diffuse.png": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963"
+    }
+  }
+}
