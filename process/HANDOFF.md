@@ -1,5 +1,7 @@
 # UNDERPASS handoff
-Updated 2026-12-05 00:12 CST (Asia/Shanghai).
+Updated 2026-12-05 07:14 CST (Asia/Shanghai).
+
+**Active milestone** · Turn the default game into the third-person combat crossing. See the Combat edition section of ARCHITECTURE.md, the current checklist in PLAN.md and art_direction/combat/QUALITY_GATE.md. First deliver and inspect one encounter. The previous release remains available during development.
 
 **Playable art release** · [v1.1.0-rc1 on GitHub](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1). Open build/art-rc1/UNDERPASS.app locally. Distribution archive: build/UNDERPASS-macOS-1.1.0-rc1.zip. The published tag points to 3f0448c. Its archive size and SHA-256 match the local file. The original and refined seven-chapter games remain tagged v1.0.0-rc1 and v1.0.0-rc2.
 

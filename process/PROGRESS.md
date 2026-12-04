@@ -44,3 +44,6 @@ Published [v1.1.0-rc1](https://github.com/MohiOnirban/underpass/releases/tag/v1.
 
 ## 2026-12-05 00:12 CST (Asia/Shanghai)
 Retained the Blender and scan preparation recipes in tools/characters/, tools/environment/ and tools/equipment/. The regenerated cast and 48 environment resources matched the release bytes. Godot independently loaded all regenerated equipment, with only sub-texel floating-point differences on the flashlight and sidearm UVs. See [the authoring verification](../TEST_REPORT.md#rebuilding-the-art-from-source). Verified that the public release link serves ZIP bytes without authentication. The unnotarized app passes strict signing validation and is rejected by a Gatekeeper command-line assessment. README.md now includes Apple’s per-app first-launch instructions.
+
+## 2026-12-05 07:14 CST (Asia/Shanghai)
+Read the complete combat pack, reviewed the ten concept sheets and established the subsystem contract. The current published Mac game is still v1.1.0-rc1. Independent specialists are implementing the fighter and camera, the three character rigs and combat animations, and the enemy approach and attack behavior. The lead is integrating the open crossing, shelter scenery, director and presentation. No combat route or quality gate has passed yet.

@@ -22,3 +22,11 @@ Creative integration: retain both approved ferry endings; verify a full route th
 - [x] Carry the reviewed materials, light and environmental dressing through both stairs, service wing and escape.
 - [x] Compare native renderers at 1280×720 on the M1. Verify saves, both endings, source and exported resources.
 - [x] Publish licensed assets, actual screenshots, a tested build and the handoff.
+
+## Combat edition · 2026-12-05 07:14 CST (Asia/Shanghai)
+
+- [x] Archive the combat pack and agree a shared fighter, visual, AI and director interface. Preserve the published narrative edition.
+- [ ] Build one playable unarmed encounter in the existing passage. Walk, strike, defend and pick up the defeated fighter's weapon; examine the real camera, contact and animation before adding opponents.
+- [ ] Refine that encounter and extend it to a short escalating crossing. Verify both approaches, guard/counter, inventory, defeat, retry and the north stair escape.
+- [ ] Inspect gameplay recordings with sound, wide and close stills, collision at corners/stairs, settings and 1080p frame times. Audit art_direction/combat/QUALITY_GATE.md and document evidence and limits.
+- [ ] Package and verify the Mac game, publish evidence, source, license records and a current handoff.
