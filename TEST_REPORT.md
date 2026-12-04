@@ -1,5 +1,72 @@
 # UNDERPASS release-candidate testing
 
+## 1.1.0-rc1 — Passage 14 art, gameplay and asset checks
+
+On 2026-12-05 at 00:03:19 CST (Asia/Shanghai), an isolated copy of the 1.1.0-rc1 release source passed **1,251 assertions** using Godot 4.7.2.stable.official.ed1daf0bf on macOS. The editor import, main scene launch and six test processes completed with zero engine or script errors. The runner used isolated game profiles and a copy of the original RC1 chapter-seven checkpoint. Its SHA-256 matched the RC2 compatibility record below. The test logs were written to `underpass-qa.fwRpZ5`. SHA-256 comparison covered all 264 files in the runtime and test directories and the project settings. Every file matched the release checkout. Reproduce with `sh tests/run.sh /path/to/rc1-qa-profile/chapter.cfg`.
+
+| Route | Checks | Observation |
+| --- | ---: | --- |
+| Contracts | 34 | Board rules, damage, recovery and malformed-save handling passed. |
+| Apart | 410 | Completed all seven chapters and left with Mara after confirming the choice. |
+| Unprepared rescue | 94 | Continued the apart route’s chapter-seven checkpoint, recovered from an empty lamp and brought Ivo back. |
+| Together | 597 | Played both table games, visited both companions and the two readable documents, played football and rescued Ivo. |
+| Fresh-process Continue | 31 | Restored chapter seven, its original objective, spawn and saved options. |
+| RC1 checkpoint | 85 | Identified and rescued Ivo using the genuine pre-refinement save. |
+
+**Input and framing.** The route walked to Mara, Ivo and the board, acquired their physical interaction rays and sent E through Godot input. The companions’ faces projected inside the view beside their conversation panels. Both the initial and returning title held the seated, skinned companions and cleared the hostile actors. The board’s nine projected centers each belonged to exactly one button. Mouse presses and releases at those centers placed the player’s washers, triggered Ivo’s replies and updated the pieces on their physical squares. The occupied-cell keyboard check, leaving an unfinished round and both Last Washer outcomes passed.
+
+The first square-viewport run exposed a fixed camera offset that cropped one of the nine Last Washer pieces. After the camera adjustment, the test checked the bounding corners of every visible token against the view and the panel. All nine were visible at the start and on replay. The pile also showed six, four, two and zero pieces after the corresponding turns. A resize to a 1280 × 720 logical viewport and back to 1280 × 1280 during play retained the pile and framing. These tests dispatch engine input. Equipment aiming and audible playback require the separate graphical run.
+
+A later seating change also brought Mara into the direct interaction ray to Ivo after the chapter-four figure encounter. Restoring Ivo’s separate chapter-four position let both routes reach him by walking and pressing E. The two-person route walked 142.1 m in the path helper and the three-person route walked 238.1 m.
+
+**Source and attribution.** All 21 environment prop files and ten surface sets appear in the environment manifest. The 32 distinct Poly Haven source entries across the environment and street manifests matched the provider’s asset identifiers and artist lists. The character source checkout matched the credited CharacterCreator revision. The input hand mesh and photo skin hashes matched the equipment manifest. The runtime model audit found 33 GLBs with valid container lengths and all 6,260 buffer views within bounds, and resolved all 33 external image and buffer references across the model files. All 75 literal resource references checked in runtime scenes, shaders and scripts also resolved. The provider records describe the source art as CC0. [Poly Haven license](https://polyhaven.com/license) · [MakeHuman bundled assets](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets) · [CharacterCreator output license](https://github.com/kblood/CharacterCreator/blob/852e48f316b90a0937234886630e4fb4cdfd1f78/LICENSE-NOTES.md) · [Innerscene hand listing](https://www.innerscene.com/tools/library/3d-parts/posable-anatomical-right-hand-f6098b4f)
+
+The rug texture derives from The Metropolitan Museum of Art’s public-domain image of accession 30.95.149. The corresponding collection record flags the image as public domain. The museum publishes these images under its CC0 Open Access policy. [Collection record](https://www.metmuseum.org/art/collection/search/448422) · [The Met Open Access](https://www.metmuseum.org/hubs/open-access)
+
+### Reflection probe shutdown warning
+
+At 23:56 CST on 2026-12-04, the M1 reported seven leaked rendering-device texture handles when the title’s Quit button closed the game using Forward+ Metal. In a temporary copy, disabling only the three local reflection probes cleared the warning. Both processes exited successfully.
+
+A separate 640 × 360 project reproduced the same result with one stock `ReflectionProbe`, a camera and a box mesh. The probe produced seven handles at exit on Forward+ Metal and Mobile Metal. The box and camera alone exited cleanly on both, and OpenGL Compatibility exited cleanly with the probe. Explicitly deleting the probe, draining twelve drawn frames, deleting the mesh and camera, and draining another twelve frames still produced seven. Three create/delete cycles in one world also produced seven in total and reported identical texture memory after each cycle.
+
+The 4.7.2 renderer allocates a cubemap color texture and six face views for its reflection atlas. Its cleanup function releases the reflection and depth resources and omits the color buffer. This matches the seven handles observed with the stock nodes. The release retains the local reflections. The experiment covers three cycles in one world and makes no claim about longer sessions or other engine versions. [Godot atlas allocation](https://github.com/godotengine/godot/blob/ed1daf0bf/servers/rendering/renderer_rd/storage_rd/light_storage.cpp#L1613-L1637) · [Godot atlas cleanup](https://github.com/godotengine/godot/blob/ed1daf0bf/servers/rendering/renderer_rd/storage_rd/light_storage.cpp#L1431-L1448)
+
+### Visual review of the packaged game
+
+On 2026-12-05 at 00:04 CST (Asia/Shanghai), the reviewer inspected all ten 1280 × 720 Metal captures from the signed distribution’s PCK. Native-size shelter and conversation views from the preceding lighting check were compared with supplied concept 01. The final board frame was also inspected at native size. The title shows both seated companions beside the lantern. In the shelter, Mara holds her chipped cup near the camera and Ivo faces her across the table. The patterned rug, bedding, hanging curtains, cups and supplies define their living area. The portrait leaves Mara’s eyes, brow, mouth and mug clear of the shelf and the full choice panel. Her coat weave and face have visible detail at this distance.
+
+The street entrance shows cornices, window recesses and stepped rooflines around the broken depot arches. The flashlight casts a concentrated pool over the maintenance figure and over the wall register in their respective frames. The rescue frame separates the real courier from the hooded figure behind him. The red emergency light and overhead pipes frame the north shutter and its closure sign. Distinct hands hold the light and sidearm in the defense frame. All nine board squares and both kinds of pieces are readable.
+
+Reducing the table lantern’s specular contribution to 0.12 brought back wood grain around the highlight. Within the same 455 × 360 pixel sample left of the grid in frame 04 (x 0–454, y 130–489), the count of near-white pixels fell from 25,767 to 8,511, a 67% reduction. Each near-white pixel has all three color channels at or above 250/255. A bright patch remains beside the board. The foreground cup and lamp also have bright highlights in frame 09. Concept 01 brings the people closer together, lights their faces more selectively and gives its walls, clothes and floor more local variation. The game’s passage retains more open floor and uniform repeated surfaces. These are ten staged views. Movement between frames, other camera positions, first-visit discoverability and human comfort require separate observation.
+
+
+## Mac art release and renderer verification
+
+2026-12-05 00:05 CST (Asia/Shanghai). Godot 4.7.2, Apple M1, 1280 × 720 window. The universal ad-hoc signed app was extracted from the release archive and passed strict signature verification and ZIP integrity verification. Its own executable started with Metal Forward+ and ran for 180 frames. Inspection of the PCK found 221 logical resources and the configured main scene. Private saves, art references, screenshots and developer drivers were excluded.
+
+`UNDERPASS-macOS-1.1.0-rc1.zip` is 205,492,594 bytes, SHA-256 `a0aac2398d30aab3ca48d91fd9c715bff6ed3369a9ffb6d99fe8be75f92ab289`. The enclosed PCK SHA-256 is `b9dc203cc9c1943d1a77b5727214c170cd1fcd258cb30540efd70d6934d9a906`.
+
+**Packaged game.** The extracted PCK independently passed the apart route (410 checks), together route (597) and a new-process Continue (31), for 1,038 checks. Log set `underpass-pack.buRi6r`. The ten [captured frames](evidence/) use the shipping PCK and its actual viewport. Graphical input rotated the captured camera, fired one round, and placed a washer that Ivo answered. The master mix produced 5.26 seconds of 48 kHz stereo, peak 0.3933 and RMS 0.03040. The tests used temporary profiles.
+
+**Rendering.** Each cell shows average FPS / 95th-percentile frame time in milliseconds. Four profiles ran sequentially against the same exported PCK. Each view had 90 warm-up frames followed by 240 measured frames with VSync and the frame cap disabled.
+
+| Profile | Occupied shelter | Maintenance with flashlight | South entrance |
+| --- | ---: | ---: | ---: |
+| Forward+ on Metal, high (default) | 68.7 / 14.74 | 93.4 / 11.83 | 86.4 / 11.69 |
+| Forward+ on Metal, low | 131.0 / 7.73 | 200.5 / 5.08 | 183.7 / 5.53 |
+| Mobile on Metal, high | 151.1 / 6.81 | 221.1 / 4.59 | 256.5 / 3.96 |
+| Compatibility on OpenGL, high | 35.3 / 30.19 | 99.6 / 14.14 | 69.2 / 15.48 |
+
+Forward+ retains room reflections, contact shading, volumetric illumination and shadowed lighting at full resolution in the high setting. Low uses 78% linear 3D render scale, disables the expensive shading options and retains native-resolution text. The published default also enables VSync. The three fixed views cover different loads. Long-session thermals, other display sizes, actual Intel hardware and fresh downloaded-app Gatekeeper behavior remain unmeasured. The Metal shutdown diagnostic is documented above.
+
+From the repository root, after extracting the app:
+
+```sh
+sh tests/packed_routes.sh build/art-rc1/UNDERPASS.app
+sh tools/render_review.sh photos build/art-rc1/UNDERPASS.app /tmp/underpass-review-photos
+sh tools/render_review.sh timings build/art-rc1/UNDERPASS.app /tmp/underpass-review-timings
+```
+
 ## RC2 independent gameplay run
 
 2026-12-04 17:23 CST (Asia/Shanghai), macOS, Godot 4.7.2.stable.official.ed1daf0bf.
