@@ -23,3 +23,9 @@ The revised story, readable documents, source-specific calls, light-based identi
 
 ## 2026-12-04 17:27 CST (Asia/Shanghai)
 RC2 passed 1,081 independent source assertions, plus both routes and Continue against the exact exported resources (356, 481 and 31 repeated checks). The extracted universal app passed signature and archive validation and launched on Apple M1. Reviewed eight gameplay frames and measured active stereo master output. A real-render A/B isolated flashlight shadow striping; the corrected final captures retain shadows. Release hash and reproduction commands are in TEST_REPORT.md.
+
+## 2026-12-04 23:23 CST (Asia/Shanghai)
+Stored and byte-compared six concept frames and their guide. The pre-overhaul RC2 gameplay frame shows large empty spaces, simplified standing figures and intrusive text panels. Assigned environment, cast and first-person artists. Confirmed Blender at /Applications/Blender.app/Contents/MacOS/Blender. RC2 remains available for comparison.
+
+## 2026-12-04 23:35 CST (Asia/Shanghai)
+The first rendered shelter now has real scanned furnishings, textured masonry and separate seated skinned actors. Reviewed its wide gameplay frame and table close-up against Image 01. Requested stronger wear and layered personal possessions, drier neutral floors, better shadow falloff and a visible cup in Mara's hands. Approved carrying the materials into the passage. A Metal play capture verified mouse selection on the physical board. Before integrating the new models, the UI/board changes passed 1,081 source assertions. Integrated asset and performance verification is in progress.

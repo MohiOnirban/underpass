@@ -15,3 +15,10 @@ Creative integration: retain both approved ferry endings; verify a full route th
 - [x] Preserve all three supplied proposals verbatim and map their impact.
 - [x] Integrate the narrative and environmental refinements in a subsequent pass, preserving the baseline tag.
 - [x] Re-run both routes, capture and export a separately versioned refined build.
+
+## Passage 14 art pass · 2026-12-04 23:23 CST (Asia/Shanghai)
+- [x] Preserve the six reference images and their usage guide in art_direction/.
+- [ ] Render and inspect the occupied table with scanned surfaces, seated cast, close equipment and a physical board.
+- [ ] Carry the reviewed materials, light and environmental dressing through both stairs, service wing and escape.
+- [ ] Compare native renderers at 1280×720 on the M1. Verify saves, both endings, source and exported resources.
+- [ ] Publish licensed assets, actual screenshots, a tested build and the handoff.
