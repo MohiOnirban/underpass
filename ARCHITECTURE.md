@@ -1,6 +1,6 @@
 # UNDERPASS integration contracts
 
-Godot 4.7, Compatibility renderer, metre scale. Main is a persistent Node3D with Level, Player, Cast and Interface children. Construct via new() on the scripts below. Global autoload Run (core/run.gd) owns deterministic narrative and inventory. The title screen runs over a real view of the passage. World simulation runs only while Run.mode == "play". Use dynamic calls or groups at subsystem boundaries. All code is offline.
+Godot 4.7.2, Forward+ renderer on Metal for macOS, metre scale. Main is a persistent Node3D with Level, Player, Cast and Interface children. Construct via new() on the scripts below. Global autoload Run (core/run.gd) owns deterministic narrative and inventory. The title screen runs over a real view of the passage. World simulation runs only while Run.mode == "play". Use dynamic calls or groups at subsystem boundaries. All code is offline.
 
 ## Runtime API
 
@@ -24,3 +24,6 @@ Chapter 3 uses a single free-order home beat. Run.home_connections() counts dist
 
 ## Passage 14 refinement boundaries
 Baseline v1.0.0-rc1 is preserved. Keep all existing beat IDs, chapter indices, save fields and physical routes compatible. Story owns book.gd and company.gd. Establish Ivo's exact phrase “Here by the light.” in the mandatory shared meal; echoes are fragments, given directional source captions. Level owns world/ and adds a physically readable collection register at the fuse and a closure notice. Cast owns actors/ and stages the returning figure in a different place from the real Ivo during Ch7. The director recognizes the real Ivo via a broad, unobstructed flashlight beam near the brace. Use Run.flags.identified_ivo; no new timer or resource prerequisite. Cast emits Run.sfx("mimic", source) with Run.say for source text; lead owns sound/UI and director support. QA checks both fresh routes, compatible checkpoints, all new clues and the truth of the rescue marker.
+
+## 1.1 art and renderer
+Forward+ on Metal is the Mac graphics path. The low graphics option reduces 3D resolution and disables multisampling, ambient occlusion, volumetric light and flashlight shadows. Level retains all collision, chapters and interaction IDs. Level art owns the board surface. The tabletop presents Run.board tokens and Last Washer pieces on the same physical wood. UI projects each square into screen space for mouse and keyboard access. Main owns the portrait and tabletop cameras as well as the streetscape and reflection probes. Character rigs and equipment attach underneath the original physics controllers. Art generation and benchmarks live in tools/. Keep free asset manifests beside each asset family and reference them from ASSET_LICENSES.md.

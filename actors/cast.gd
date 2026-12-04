@@ -6,8 +6,8 @@ const MARA_ARRIVAL := Vector3(-0.68, 0, 12.95)
 const IVO_ARRIVAL := Vector3(-1.65, 0, 14.08)
 const MARA_MEAL := Vector3(-1.7, 0, 1.92)
 const IVO_MEAL := Vector3(-1.72, 0, -1.42)
-const MARA_HOME := Vector3(-2.82, 0, -2.34)
-const IVO_HOME := Vector3(-1.48, 0, -1.44)
+const MARA_HOME := Vector3(-3.24, 0, 2.09)
+const IVO_HOME := Vector3(-2.40, 0, -1.53)
 const MARA_COVER := Vector3(-3.74, 0, -11.16)
 const IVO_COVER := Vector3(-4.27, 0, -10.76)
 const HUMAN_THRESHOLD := Vector3(-1.65, 0, -17.25)
@@ -142,7 +142,7 @@ func _on_mode() -> void:
 		_set_ending(Run.ending == "together")
 	if Run.mode == "board" and _chapter == 3:
 		ivo.place(IVO_HOME, _anchor("board"))
-		ivo.pose_now("work")
+		ivo.pose_now("sit_work")
 
 
 func _set_title() -> void:
@@ -150,11 +150,11 @@ func _set_title() -> void:
 	ivo.set_present(true)
 	shade.set_present(false)
 	human.set_present(false)
-	mara.place(MARA_MEAL, Vector3(-3.25, 0, 0.76))
-	mara.pose_now("work")
+	mara.place(MARA_HOME, IVO_HOME)
+	mara.pose_now("sit")
 	mara.show_tool(false)
-	ivo.place(IVO_HOME, MARA_MEAL)
-	ivo.pose_now("talk")
+	ivo.place(IVO_HOME, MARA_HOME)
+	ivo.pose_now("sit_talk")
 
 
 func _set_ending(together: bool) -> void:
@@ -240,13 +240,13 @@ func _stage_arrival(immediate: bool) -> void:
 
 
 func _stage_home(immediate: bool) -> void:
-	_assign(mara, MARA_HOME, _anchor("table"), "", immediate, 1.5)
-	_assign(ivo, IVO_HOME, _anchor("board"), "", immediate, 1.55)
+	_assign(mara, MARA_HOME, IVO_HOME, "sit", immediate, 1.5)
+	_assign(ivo, IVO_HOME, MARA_HOME, "sit", immediate, 1.55)
 
 
 func _stage_figure(immediate: bool) -> void:
 	_assign(mara, Vector3(-2.20, 0, -2.13), _anchor("switch"), "", immediate)
-	_assign(ivo, IVO_HOME, _anchor("switch"), "hide" if _target != "ivo" else "", immediate, 1.5)
+	_assign(ivo, Vector3(-1.48, 0, -1.44), _anchor("switch"), "hide" if _target != "ivo" else "", immediate, 1.5)
 	if _target == "repel":
 		_begin_figure(Figure.HUNT, _anchor("shade"), _anchor("fuse"))
 		_shade_attack = 0.8
@@ -293,11 +293,11 @@ func _on_interaction(id: String) -> void:
 	if _chapter == 3:
 		match id:
 			"bench":
-				mara.place(MARA_HOME + Vector3(0.15, 0, 0.0), _anchor("table"))
-				mara.pose_now("talk")
+				mara.place(MARA_HOME, _anchor("bench"))
+				mara.pose_now("sit_talk")
 			"board", "board_done":
 				ivo.place(IVO_HOME, _anchor("board"))
-				ivo.pose_now("work")
+				ivo.pose_now("sit_work")
 			"pass_return":
 				_convo_time = maxf(_convo_time, 4.0)
 	elif _chapter == 6:
@@ -355,10 +355,11 @@ func _home_activities(delta: float) -> void:
 	var cycle := int(_play_time / 16.0) % 3
 	var mara_goal := MARA_MEAL if cycle == 1 and not near_mara else MARA_HOME
 	var ivo_goal := IVO_MEAL if cycle == 2 and not near_ivo else IVO_HOME
-	var mara_view := _player.global_position if near_mara else _anchor("table")
-	var ivo_view := _player.global_position if near_ivo else _anchor("board")
-	mara.go(mara_goal, 1.49, mara_view, "work" if cycle == 1 else "")
-	ivo.go(ivo_goal, 1.32, ivo_view)
+	# Seated bodies stay oriented around the table even when someone walks behind them.
+	var mara_view := IVO_HOME.lerp(_player.global_position,0.26) if near_mara else IVO_HOME
+	var ivo_view := MARA_HOME.lerp(_player.global_position,0.24) if near_ivo else MARA_HOME
+	mara.go(mara_goal, 1.49, mara_view, "sit" if mara_goal == MARA_HOME else "work")
+	ivo.go(ivo_goal, 1.32, ivo_view, "sit" if ivo_goal == IVO_HOME else "")
 	if _convo_time > 0.0 or _convo_index >= CONVERSATIONS.size() or not Run.words.is_empty():
 		return
 	if not near_mara and not near_ivo:
@@ -409,7 +410,7 @@ func _return_to_ivo(delta: float) -> void:
 
 func _update_companion(person: Person, delta: float) -> void:
 	var posture := person.stance
-	if posture in ["work", "brace", "hide"] and not person.arrived(0.72):
+	if (posture in ["work", "brace", "hide"] and not person.arrived(0.72)) or (posture.begins_with("sit") and not person.arrived(0.21)):
 		person.stance = ""
 	person.update_motion(delta)
 	person.stance = posture

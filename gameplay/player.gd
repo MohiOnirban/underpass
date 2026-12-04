@@ -133,7 +133,10 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	var light_on: bool = Run.lamp and Run.power > 0.0
 	_lamp.visible = light_on and Run.mode != "menu"
-	_lamp.shadow_enabled = bool(Run.settings.get("quality", true))
+	var with_shadows: bool = Run.settings.get("quality", true)
+	if _lamp.shadow_enabled != with_shadows:
+		_lamp.shadow_enabled = with_shadows
+		_lamp.light_projector = preload("res://gameplay/art/reflector.png") if with_shadows else null
 	var weapon_ready: bool = Run.mode == "play" and Run.chapter == 5 and (
 		Run.target() == "defend" or bool(Run.flags.get("arm", false))
 	)
@@ -253,12 +256,16 @@ func _fire() -> void:
 
 func _make_tools() -> void:
 	_lamp.name = "TorchBeam"
-	_lamp.light_color = Color(0.82, 0.9, 1.0)
-	_lamp.light_energy = 2.5
+	_lamp.shadow_enabled = true
+	_lamp.light_projector = preload("res://gameplay/art/reflector.png")
+	_lamp.light_color = Color("eee8d5")
+	_lamp.light_energy = 9.6
+	_lamp.spot_attenuation = 0.87
+	_lamp.light_volumetric_fog_energy = 1.25
 	_lamp.spot_range = 17.0
 	_lamp.shadow_bias = 0.15
 	_lamp.spot_angle = 36.0
-	_lamp.spot_angle_attenuation = 1.7
+	_lamp.spot_angle_attenuation = 0.85
 	_lamp.position = Vector3(0.12, -0.05, -0.06)
 	camera.add_child(_lamp)
 	camera.add_child(_tools)

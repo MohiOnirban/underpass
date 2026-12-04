@@ -27,14 +27,32 @@ func _shoot() -> void:
 	await _settle(14)
 	await _frame("02-arrival")
 	_stage(3,"home")
-	_place(Vector3(2.5,0.02,4.8),Vector3(-2.4,1.27,-1.8))
+	_place(Vector3(-0.52,0.02,2.75),Vector3(-3.23,1.05,0.13))
 	await _settle(32)
 	await _frame("03-shelter")
 	Run.act("board")
-	Run.board_move(0)
+	await _settle(5)
+	var square: Vector2 = game.vista.unproject_position(game.tabletop.cell_center(0))
+	for down in [true,false]:
+		var click := InputEventMouseButton.new()
+		click.position = square
+		click.global_position = square
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		get_viewport().push_input(click,true)
+		await _settle(1)
+	if Run.board[0] != "X" or Run.board.count("O") != 1:
+		push_error("Mouse did not hit the first world-space square.")
+		get_tree().quit(5)
+		return
+	print("Table input passed: a projected mouse click placed the first washer and Ivo answered.")
 	await _settle(4)
 	await _frame("04-table")
 	Run.close_board()
+	Run.act("mara")
+	await _settle(8)
+	await _frame("09-conversation")
+	if Run.mode == "panel": Run.leave_panel()
 	_stage(4,"repel")
 	Run.lamp = true
 	Run.changed.emit()
@@ -67,7 +85,7 @@ func _shoot() -> void:
 	if not _measure_audio():
 		get_tree().quit(4)
 		return
-	print("Captured eight integrated viewport frames to ",directory)
+	print("Captured ten integrated viewport frames to ",directory)
 	get_tree().quit()
 
 func _measure_audio() -> bool:
@@ -152,6 +170,7 @@ func _captured_input() -> void:
 	btn.pressed = true
 	get_viewport().push_input(btn, true)
 	await _settle(3)
+	await _frame("10-defense")
 	btn = btn.duplicate()
 	btn.pressed = false
 	get_viewport().push_input(btn, true)

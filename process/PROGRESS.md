@@ -32,3 +32,6 @@ The first rendered shelter now has real scanned furnishings, textured masonry an
 
 ## 2026-12-04 23:40 CST (Asia/Shanghai)
 First-person equipment now uses posed anatomical hands, shared cropped skin maps, tailored sleeves and the new 3D flashlight and sidearm. Seven hardware renders covered grip, recoil and charging. Source and asset provenance are in gameplay/art/. The character artist also fixed a seated collision intercepting the bench. QA is now checking the integrated level, both games and saves.
+
+## 2026-12-04 23:59 CST (Asia/Shanghai)
+Independent QA completed 1,251 source checks on the first exported art candidate, including the original RC1 save. The matching packaged route checks passed (410 apart, 597 together and 31 Continue). The ten Metal frames exposed flat residential facades, a low-contrast face, a dark empty band beyond Ivo and a service room without a distinct beam. The second pass assembled a CC0 apartment kit in Blender, built an optical reflector and emergency gate beacon, fitted a raised sleeping area and damaged industrial overheads, and refined the actors’ face maps. A new export, final gameplay replay and renderer comparison are underway.

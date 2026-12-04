@@ -1,12 +1,6 @@
 # UNDERPASS handoff
-Updated 2026-12-04 23:35 CST (Asia/Shanghai).
+Updated 2026-12-04 23:59 CST (Asia/Shanghai).
 
-The current release candidate is **v1.0.0-rc2** on GitHub (MohiOnirban/underpass). Open build/rc2/UNDERPASS.app locally or extract build/UNDERPASS-macOS-1.0.0-rc2.zip. The original approved game is preserved at v1.0.0-rc1. The three creative submissions are verbatim in process/proposals/2026-12-04/; RC2 integrates them in Passage 14.
+The published baseline is v1.0.0-rc2. The art update for v1.1.0-rc1 is being exported. The reviewed art, default Metal Forward+ project and build scripts are in the working tree. The previous export and its ten images informed a second polish pass. Original reference pack and guide live in art_direction/. Source provenance starts at ASSET_LICENSES.md.
 
-Godot 4.7.2, main scene core/main.tscn. Run `sh tests/run.sh` for source regression and `sh tests/packed_routes.sh build/rc2/UNDERPASS.app` for the exported resources. Both endings, optional activities, unprepared rescue and a real RC1 checkpoint passed. Source evidence, release checksum and manual limits are in TEST_REPORT.md. Eight actual frames are in evidence/.
-
-Art overhaul underway. The reference pack and ownership contract are in art_direction/. Reviewed the first playable shelter and tabletop renders. Artists are extending the materials, clothing and atmospheric treatment and checking the original station rays. The playable release above is the pre-overhaul baseline. See PLAN.md for acceptance checks.
-
-No known progression blocker in RC2. The next useful evidence is a timed first visit by a human, headphone playthrough and Intel/downloaded-app launch. Keep the release tags and save schema compatible.
-
-23:40 CST — First-person assets verified and ready. The integrated art build is being compared on three renderers. Read actors/art/LICENSES.md, gameplay/art/LICENSES.md and world/environment_art/ASSETS.md for third-party sources.
+Godot 4.7.2 is installed at /Applications/Godot.app/Contents/MacOS/Godot. The lead runs the final Mac export, two real endings against the PCK, ten graphical captures and renderer timings. Independent QA repeats the source suite with a genuine RC1 chapter-seven save. Resolve any failures, record final output in TEST_REPORT.md, commit and push main, and publish v1.1.0-rc1 with its tested ZIP. Preserve both previous release tags and keep tests on isolated profiles.

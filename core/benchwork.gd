@@ -3,9 +3,11 @@ extends CanvasLayer
 
 const Papers = preload("res://story/records.gd")
 const Company = preload("res://core/company.gd")
-const INK := Color("#152526")
+signal table_view(active: bool)
+
+const INK := Color("#1c1c19ee")
 const PAPER := Color("#e8dfc7")
-const MINT := Color("#a5d5bd")
+const MINT := Color("#d6c097")
 const BRASS := Color("#edbb72")
 
 var screen := ColorRect.new()
@@ -40,18 +42,24 @@ func _refresh() -> void:
 	switches.clear()
 	gauge = null
 	timer_tag = null
+	table_view.emit(false)
+	var visiting := Run.panel_id in ["ivo","mara"]
+	screen.color = Color(0.018,0.017,0.013,0.09 if visiting else 0.60)
 	var center := CenterContainer.new()
 	screen.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if visiting:
+		center.anchor_left = 0.53
+		center.offset_right = -16.0
 	var plate := PanelContainer.new()
-	plate.custom_minimum_size = Vector2(626, 0)
+	plate.custom_minimum_size = Vector2(528 if visiting else 626, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = INK
-	style.border_color = Color("#69827a")
+	style.border_color = Color("#736750")
 	style.set_border_width_all(1)
 	style.border_width_top = 4
-	style.content_margin_left = 32
-	style.content_margin_right = 32
+	style.content_margin_left = 23
+	style.content_margin_right = 23
 	style.content_margin_top = 24
 	style.content_margin_bottom = 23
 	plate.add_theme_stylebox_override("panel", style)
@@ -77,7 +85,7 @@ func _text(value: String, size_px: int, tone: Color = PAPER) -> Label:
 	node.add_theme_font_size_override("font_size", size_px)
 	node.add_theme_color_override("font_color",tone)
 	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	node.custom_minimum_size.x = 550.0
+	node.custom_minimum_size.x = 460.0 if Run.panel_id in ["mara","ivo"] else 550.0
 	rows.add_child(node)
 	return node
 
@@ -102,8 +110,8 @@ func _button(title: String, callback: Callable, parent: Container = null) -> But
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size",18)
 	b.add_theme_color_override("font_color",PAPER)
-	b.add_theme_stylebox_override("normal",_style(Color("#263b3a"),Color("#526563")))
-	b.add_theme_stylebox_override("hover",_style(Color("#425753"),MINT))
+	b.add_theme_stylebox_override("normal",_style(Color("#35332b"),Color("#635c4f")))
+	b.add_theme_stylebox_override("hover",_style(Color("#514c3e"),MINT))
 	b.add_theme_stylebox_override("focus",_style(Color(0.22,0.32,0.30,0.2),BRASS))
 	b.pressed.connect(callback)
 	if parent == null: rows.add_child(b)

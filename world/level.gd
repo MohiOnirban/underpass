@@ -2,6 +2,8 @@ extends Node3D
 
 const Papers = preload("res://story/records.gd")
 const SURFACE_SHADER := preload("res://world/surfaces.gdshader")
+const ShelterArt = preload("res://world/environment_art/shelter_art.gd")
+const PassageArt = preload("res://world/environment_art/passage_art.gd")
 
 const ANCHORS := {
 	"start": Vector3(0, 3.1, 28),
@@ -42,10 +44,15 @@ var _surfaces := {}
 var _corridor_lights: Array[OmniLight3D] = []
 var _corridor_glass: Array[MeshInstance3D] = []
 var _home_light: OmniLight3D
+var _wall_lantern_light: OmniLight3D
+var _seat_lamp: OmniLight3D
+var _passage_art := PassageArt.new()
 var _service_light: OmniLight3D
 var _emergency_light: OmniLight3D
+var _gate_beacon: OmniLight3D
 var _sky: Environment
 var _chapter := 0
+var _show_title := false
 var _time := 0.0
 var _random := RandomNumberGenerator.new()
 
@@ -68,8 +75,11 @@ func _ready() -> void:
 	_build_service()
 	_build_shelter()
 	_build_crisis()
+	_passage_art.assemble(self, _region, _damage)
 	_build_navigation()
+	preload("res://world/static_fixtures.gd").batch(_region, _corridor_glass)
 	Run.chapter_changed.connect(_apply_chapter)
+	Run.mode_changed.connect(_refresh_mode)
 	Run.changed.connect(_refresh_story_props)
 	_apply_chapter(Run.chapter)
 
@@ -97,38 +107,52 @@ func _staging_group(node: Node3D, title: String) -> void:
 
 
 func _build_materials() -> void:
-	_surface("concrete", Color("676d6d"), 0, 0.60)
-	_surface("screed", Color("646962"), 2, 0.70, 0.82, Color("383b37"))
-	_surface("tile", Color("bac0b0"), 1, 0.62, 0.66, Color("4b5750"))
-	_surface("band", Color("46766d"), 1, 0.50, 0.66, Color("314741"))
-	_surface("asphalt", Color("545851"), 0, 0.89)
-	_surface("timber", Color("755747"), 0, 0.48)
-	_surface("rust", Color("82584a"), 0, 0.81)
-	_surface("iron", Color("3d4b4c"), 0, 0.44, 0.65)
-	_surface("paint", Color("826e43"), 0, 0.48)
-	_surface("cream", Color("afa58a"), 0, 0.40)
-	_surface("fabric", Color("667463"), 0, 0.40)
-	_surface("red", Color("9d503e"), 0, 0.42)
-	_surface("blue", Color("456567"), 0, 0.42)
-	_surface("brick", Color("655750"), 1, 0.72, 0.85, Color("414240"))
-	_surface("puddle", Color("394a4c"), 0, 0.45, 0.28)
+	_scanned("concrete", "concrete_wall_004", Color("cec8c2"), Vector2(0.42, 0.47), 0.49, 0.98, 0.62, 0.12, 0.35)
+	_scanned("chipped", "chipped_concrete", Color("c8c6bf"), Vector2(0.67, 0.67), 0.53, 0.89, 0.87, 0.38, 0.44)
+	_scanned("screed", "worn_tile_floor", Color("f0e6dc"), Vector2(0.54, 0.54), 0.34, 1.0, 0.53, 0.23)
+	_scanned("tile", "long_white_tiles", Color("bdb6a6"), Vector2(0.274, 0.74), 0.97, 0.81, 0.67, 0.25, 0.97)
+	_scanned("band", "long_white_tiles", Color("426282"), Vector2(0.274, 0.74), 0.72, 0.65, 0.87, 0.42, 0.68)
+	_scanned("asphalt", "asphalt_05", Color("b5bbb9"), Vector2(0.60, 0.60), 0.36, 0.89, 0.63, 0.88)
+	_scanned("timber", "weathered_planks", Color("e0d0bc"), Vector2(0.68, 0.64), 0.25, 0.88, 0.54, 0.0, 0.0, 0.0, true)
+	_scanned("rust", "rusty_painted_metal", Color("d5c8ba"), Vector2(0.79, 0.74), 0.55, 0.95, 0.50, 0.12, 0.0, 0.32, true)
+	_scanned("iron", "rusty_painted_metal", Color("abb0ae"), Vector2(0.79, 0.74), 0.43, 0.82, 0.35, 0.10, 0.0, 0.52, true)
+	_scanned("brick", "red_brick", Color("8f7370"), Vector2(0.73, 0.73), 0.61, 0.94, 0.67, 0.29, 0.59)
+	_solid("paint", Color("8d7950"))
+	_solid("cream", Color("b0a68b"))
+	_solid("fabric", Color("646858"))
+	_solid("red", Color("824b40"))
+	_solid("blue", Color("425f6b"))
 	_solid("black", Color("242c2d"))
-	_solid("light", Color("abcbd1"), 1.15)
-	_solid("nightlight", Color("8caab3"), 0.35)
-	_solid("warm", Color("ffc477"), 1.68)
-	_solid("redlight", Color("ff6a46"), 0.82)
-	_solid("window", Color("7d9197"), 0.15)
+	_solid("step_nosing", Color("494b49"))
+	_solid("light", Color("b6dae4"), 2.65)
+	_solid("nightlight", Color("8caab3"), 0.45)
+	_solid("warm", Color("ffc477"), 2.1)
+	_solid("redlight", Color("ff6a46"), 1.6)
+	_solid("window", Color("7d9197"), 0.35)
 
 
-func _surface(id: String, color: Color, pattern: int, wear: float, roughness := 0.92,
-		grout := Color("414846")) -> void:
+func _scanned(id: String, asset: String, tint: Color, mapping: Vector2, wear: float, roughness: float,
+		relief: float, damp := 0.0, stains := 0.0, metal := 0.0, local := false) -> void:
 	var material := ShaderMaterial.new()
+	var path := "res://world/environment_art/materials/" + asset
 	material.shader = SURFACE_SHADER
-	material.set_shader_parameter("base_color", color)
-	material.set_shader_parameter("grout_color", grout)
-	material.set_shader_parameter("pattern", pattern)
+	material.set_shader_parameter("base_color", tint)
+	material.set_shader_parameter("scanned", true)
+	material.set_shader_parameter("albedo_map", load(path + "/color.jpg"))
+	material.set_shader_parameter("normal_map", load(path + "/normal.jpg"))
+	material.set_shader_parameter("arm_map", load(path + "/arm.jpg"))
+	material.set_shader_parameter("map_scale", mapping)
 	material.set_shader_parameter("wear", wear)
 	material.set_shader_parameter("roughness", roughness)
+	material.set_shader_parameter("relief", relief)
+	material.set_shader_parameter("moisture", damp)
+	material.set_shader_parameter("streaks", stains)
+	material.set_shader_parameter("metalness", metal)
+	material.set_shader_parameter("local_mapping", local)
+	if id == "screed":
+		material.set_shader_parameter("sheen", 0.05)
+	if id == "iron":
+		material.set_shader_parameter("neutralize", 0.67)
 	_surfaces[id] = material
 
 
@@ -148,17 +172,18 @@ func _build_environment() -> void:
 	_sky.background_mode = Environment.BG_COLOR
 	_sky.background_color = Color("58666d")
 	_sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_sky.ambient_light_color = Color("a5b9c4")
-	_sky.ambient_light_energy = 0.43
+	_sky.ambient_light_color = Color("a6afb7")
+	_sky.ambient_light_energy = 0.20
 	_sky.fog_enabled = true
-	_sky.fog_light_color = Color("56646a")
-	_sky.fog_density = 0.019
+	_sky.fog_light_color = Color("35444c")
+	_sky.fog_light_energy = 0.46
+	_sky.fog_density = 0.012
 	var atmosphere := WorldEnvironment.new()
 	atmosphere.environment = _sky
 	add_child(atmosphere)
 	var dusk := DirectionalLight3D.new()
-	dusk.light_color = Color("b6ccd9")
-	dusk.light_energy = 0.62
+	dusk.light_color = Color("d5c7b8")
+	dusk.light_energy = 0.61
 	dusk.rotation_degrees = Vector3(-36, -30, 0)
 	dusk.shadow_enabled = true
 	add_child(dusk)
@@ -166,12 +191,12 @@ func _build_environment() -> void:
 
 func _build_passage() -> void:
 	_box(_region, Vector3(0, -0.21, 0), Vector3(10.22, 0.42, 36), "screed", true)
-	_box(_region, Vector3(0, 3.76, 0), Vector3(10.52, 0.68, 36.3), "concrete", true)
+	_box(_region, Vector3(0, 3.76, 0), Vector3(10.52, 0.68, 36.3), "chipped", true)
 	_wall(Vector3(-4.99, 1.72, 0), Vector3(0.38, 3.45, 36), true)
 	_wall(Vector3(4.99, 1.72, 6.58), Vector3(0.38, 3.45, 22.84), true)
 	_wall(Vector3(4.99, 1.72, -13.57), Vector3(0.38, 3.45, 8.86), true)
 	for z in [-15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0]:
-		_box(_region, Vector3(0, 3.34, z), Vector3(9.64, 0.19, 0.35), "concrete")
+		_box(_region, Vector3(0, 3.34, z), Vector3(9.64, 0.19, 0.35), "chipped")
 	for x in [-4.43, 4.43]:
 		_rod(_region, Vector3(x, 3.13, -17.9), Vector3(x, 3.13, 17.9), 0.042, "iron")
 		_rod(_region, Vector3(x * 0.974, 3.06, -17.9), Vector3(x * 0.974, 3.06, 17.9), 0.025, "rust")
@@ -188,12 +213,6 @@ func _build_passage() -> void:
 		var litter := _box(_region, p, Vector3(_random.randf_range(0.06, 0.22), 0.014, _random.randf_range(0.08, 0.23)),
 				["cream", "asphalt", "iron", "rust"][i % 4])
 		litter.rotation.y = _random.randf_range(0, TAU)
-	for i in range(13):
-		var x := _random.randf_range(-4.4, 4.4)
-		var z := _random.randf_range(-16.0, 16.0)
-		var puddle := _box(_region, Vector3(x, 0.005, z),
-				Vector3(_random.randf_range(0.21, 0.90), 0.008, _random.randf_range(0.35, 1.20)), "puddle")
-		puddle.rotation.y = _random.randf() * TAU
 	_sign(_region, "01   SOUTH STAIR", Vector3(-4.78, 2.63, 13.46), Vector2(2.38, 0.42), PI / 2.0, "blue")
 	_sign(_region, "NORTH STAIR   02", Vector3(4.78, 2.63, -13.90), Vector2(2.38, 0.42), -PI / 2.0, "blue")
 	_sign(_region, "PEDESTRIAN PASSAGE", Vector3(-4.78, 2.44, -4.5), Vector2(2.68, 0.40), PI / 2.0, "blue")
@@ -207,11 +226,13 @@ func _wall(center: Vector3, size: Vector3, tiled: bool) -> void:
 		return
 	var lower := Vector3(center.x, 0.93, center.z)
 	var stripe := Vector3(center.x, 1.91, center.z)
-	var cap := Vector3(center.x, 0.11, center.z)
+	var upper := Vector3(center.x, 2.67, center.z)
+	var cap := Vector3(center.x, 0.08, center.z)
 	var length := size.z - 0.02
 	_box(_region, lower, Vector3(size.x + 0.025, 1.64, length), "tile")
-	_box(_region, stripe, Vector3(size.x + 0.035, 0.32, length), "band")
-	_box(_region, cap, Vector3(size.x + 0.045, 0.22, length), "iron")
+	_box(_region, stripe, Vector3(size.x + 0.029, 0.32, length), "band")
+	_box(_region, upper, Vector3(size.x + 0.025, 1.20, length), "tile")
+	_box(_region, cap, Vector3(size.x + 0.040, 0.16, length), "chipped")
 
 
 func _build_access(direction: int) -> void:
@@ -221,8 +242,8 @@ func _build_access(direction: int) -> void:
 	for step in range(18):
 		var height := (step + 1) / 6.0
 		var z := direction * (18.0 + (step + 0.5) * 0.5)
-		_box(_region, Vector3(0, height - 0.16, z), Vector3(9.61, 0.32, 0.50), "concrete")
-		_box(_region, Vector3(0, height + 0.008, z - direction * 0.218), Vector3(9.60, 0.016, 0.061), "iron")
+		_box(_region, Vector3(0, height - 0.16, z), Vector3(9.61, 0.32, 0.50), "chipped")
+		_box(_region, Vector3(0, height + 0.008, z - direction * 0.218), Vector3(9.60, 0.016, 0.043), "step_nosing")
 	for side in [-1, 1]:
 		var x: float = side * 5.05
 		_box(_region, Vector3(x, 1.53, stair_z), Vector3(0.45, 5.94, 9.10), "concrete", true)
@@ -230,6 +251,7 @@ func _build_access(direction: int) -> void:
 			var base := float(section) / 3.0
 			var z := direction * (18.5 + section)
 			_box(_region, Vector3(x - side * 0.237, 0.88 + base, z), Vector3(0.027, 1.62, 1.0), "tile")
+			_box(_region, Vector3(x - side * 0.241, 1.73 + base, z), Vector3(0.029, 0.14, 1.0), "band")
 		var rail_x: float = side * 4.58
 		_rod(_region, Vector3(rail_x, 1.02, direction * 17.75), Vector3(rail_x, 4.02, direction * 26.75), 0.043, "iron")
 		for step in [0, 4, 8, 12, 16]:
@@ -265,7 +287,7 @@ func _build_surface(direction: int) -> void:
 		_box(_region, Vector3(side * 9.25, 3.89, direction * 30.08), Vector3(0.46, 1.78, 23.6), "concrete", true)
 		_box(_region, Vector3(x, 3.21, direction * 32.05), Vector3(3.84, 0.37, 0.34), "concrete", true)
 		_box(_region, Vector3(side * 4.69, 3.56, direction * 29.65), Vector3(0.35, 1.06, 4.82), "iron", true)
-		for index in range(5):
+		for index in range(1, 5):
 			var far_x: float = side * (11.0 + index * 3.72)
 			var height := _random.randf_range(5.2, 14.0)
 			var far_z := direction * (16.8 + float(index % 3) * 5.3)
@@ -338,6 +360,13 @@ func _north_gate() -> void:
 	_box(_region, winch + Vector3(0.25, 0.25, 0.22), Vector3(0.16, 0.085, 0.10), "paint")
 	_sign(_region, "MANUAL LIFT", Vector3(3.16, 1.59, -17.48), Vector2(1.42, 0.29), 0.0, "iron")
 	_station("winch", winch + Vector3(0, 0.03, 0.24), Vector3(0.76, 0.72, 0.17))
+	# A battery-backed lamp at the lift puts a raking light on the shutter during the alarm.
+	var beacon_at := Vector3(3.91, 2.46, -17.17)
+	_passage_art.sconce(_damage, beacon_at, 0.0, 0.78)
+	_cylinder(_damage, beacon_at + Vector3(0, 0.12, 0.12), 0.057, 0.066, 0.18, "redlight")
+	_gate_beacon = _light(beacon_at + Vector3(-0.15, 0.10, 0.38), Color("ff703c"), 1.6, 7.4, true)
+	_gate_beacon.omni_attenuation = 1.05
+	_gate_beacon.light_volumetric_fog_energy = 1.36
 	var exit_post := Vector3(1.45, 3.98, -29.45)
 	_box(_region, exit_post - Vector3.UP * 0.42, Vector3(0.13, 1.22, 0.14), "iron", true)
 	_sign(_region, "NORTH FERRY   ↑", exit_post, Vector2(1.34, 0.42), 0.0, "band")
@@ -347,7 +376,7 @@ func _north_gate() -> void:
 
 func _build_service() -> void:
 	_box(_region, Vector3(9.39, -0.21, -7), Vector3(9.18, 0.42, 6.34), "screed", true)
-	_box(_region, Vector3(9.39, 3.21, -7), Vector3(9.18, 0.46, 6.38), "concrete", true)
+	_box(_region, Vector3(9.39, 3.21, -7), Vector3(9.18, 0.46, 6.38), "chipped", true)
 	for z in [-10.18, -3.82]:
 		_box(_region, Vector3(9.42, 1.50, z), Vector3(9.20, 3.0, 0.32), "concrete", true)
 		_rod(_region, Vector3(5.05, 2.61, z - signf(z + 7.0) * 0.26),
@@ -387,8 +416,6 @@ func _build_service() -> void:
 	for x in [11.95, 12.6, 13.15]:
 		_rod(_region, Vector3(x, 0.91, -4.5), Vector3(x, 2.6, -4.5), 0.12, "iron")
 		_cylinder(_region, Vector3(x, 1.43, -4.5), 0.17, 0.17, 0.11, "rust")
-	var valve := _cylinder(_region, Vector3(11.95, 1.65, -4.26), 0.25, 0.25, 0.09, "red")
-	valve.rotation.x = PI / 2.0
 	for x in [6.2, 9.5, 12.2]:
 		_drain(Vector3(x, 0.012, -6.74))
 	_fluorescent(Vector3(6.12, 2.83, -6.94), _region, true)
@@ -403,11 +430,14 @@ func _build_service() -> void:
 func _build_shelter() -> void:
 	_radio()
 	_pantry()
+	var shelter_art := ShelterArt.new()
+	shelter_art.name = "ShelterFurnishings"
+	_home.add_child(shelter_art)
+	shelter_art.assemble(self, _region)
 	_shelter_table()
 	_bench()
 	_locker()
 	_supply_crates()
-	_sleeping_area()
 	var cover := Vector3(-4.15, 0.43, -12.77)
 	_crate(_region, cover, Vector3(1.18, 0.86, 2.29), true)
 	_crate(_region, cover + Vector3(-0.32, 0.38, 0.62), Vector3(0.42, 0.55, 0.75), false)
@@ -455,32 +485,24 @@ func _pantry() -> void:
 
 func _shelter_table() -> void:
 	var top := Vector3(-3.24, 0.88, 0.29)
-	_box(_region, top, Vector3(1.25, 0.12, 2.65), "timber", true)
+	_body(_region, top, Vector3(1.25, 0.12, 2.65), 1)
 	for x in [-0.52, 0.52]:
 		for z in [-1.11, 1.11]:
-			_box(_region, top + Vector3(x, -0.45, z), Vector3(0.12, 0.86, 0.13), "iron", true)
-	for ii in range(4):
-		_box(_region, top + Vector3(-0.42 + ii * 0.28, 0.061, 0), Vector3(0.014, 0.010, 2.62), "iron")
-	var meal := top + Vector3(0.15, 0.097, 0.72)
-	_cylinder(_region, meal, 0.23, 0.21, 0.037, "cream")
-	_tin(_home, meal + Vector3(0.0, 0.122, 0.02), "paint")
-	_tin(_home, meal + Vector3(-0.24, 0.102, 0.36), "red")
-	_tin(_home, meal + Vector3(0.33, 0.088, 0.19), "blue")
-	_station("table", meal + Vector3(0.09, 0.11, 0), Vector3(0.69, 0.19, 0.71))
-	var board := top + Vector3(0.10, 0.083, -0.66)
-	_box(_region, board, Vector3(0.58, 0.041, 0.58), "cream")
-	for offset in [-0.095, 0.095]:
-		_box(_region, board + Vector3(offset, 0.024, 0), Vector3(0.012, 0.011, 0.55), "iron")
-		_box(_region, board + Vector3(0, 0.024, offset), Vector3(0.55, 0.011, 0.012), "iron")
-	for xx in [-0.20, 0.18]:
-		_cylinder(_region, board + Vector3(xx, 0.038, 0.18), 0.042, 0.042, 0.028, "blue")
-	var chalk := _box(_region, board + Vector3(0.33, 0.003, -0.10), Vector3(0.025, 0.034, 0.14), "cream")
-	chalk.rotation.y = 0.36
-	_station("board", board + Vector3(0.07, 0.065, 0), Vector3(0.77, 0.19, 0.74))
-	_lantern(_home, top + Vector3(-0.34, 0.21, 0.18))
-	_home_light = _light(Vector3(-3.18, 1.69, 0.49), Color("ffd193"), 0.28, 7.1, true)
-	_lantern(_home, Vector3(-4.24, 0.74, -3.91))
-	_light(Vector3(0.11, 2.5, -2.0), Color("b9c6b5"), 0.40, 5.0)
+			_body(_region, top + Vector3(x, -0.45, z), Vector3(0.12, 0.86, 0.13), 1)
+	_station("table", top + Vector3(0.24, 0.207, 0.72), Vector3(0.69, 0.19, 0.71))
+	_station("board", Vector3(-3.07, 1.028, -0.37), Vector3(0.77, 0.19, 0.74))
+	_home_light = _light(Vector3(-3.53, 1.19, 0.53), Color("ffc189"), 0.32, 6.2, true)
+	_home_light.omni_attenuation = 1.77
+	_home_light.shadow_bias = 0.035
+	_home_light.shadow_normal_bias = 1.3
+	_home_light.shadow_blur = 1.6
+	_home_light.light_size = 0.11
+	_home_light.light_specular = 0.12
+	_wall_lantern_light = _light(Vector3(-4.22, 1.82, 1.92), Color("ffb16a"), 0.0, 3.45)
+	_wall_lantern_light.omni_attenuation = 1.65
+	_passage_art.sconce(_home, Vector3(-4.70, 2.51, -2.08), PI / 2.0, 0.8)
+	_seat_lamp = _light(Vector3(-3.87, 2.66, -2.06), Color("eabd95"), 0.0, 4.31)
+	_seat_lamp.omni_attenuation = 1.48
 
 
 func _bench() -> void:
@@ -490,8 +512,6 @@ func _bench() -> void:
 		_box(_region, seat + Vector3(0, -0.31, z), Vector3(0.59, 0.49, 0.17), "iron", true)
 	for height in [0.37, 0.62]:
 		_box(_region, seat + Vector3(-0.41, height, 0), Vector3(0.13, 0.18, 2.26), "timber", true)
-	_box(_home, seat + Vector3(0.12, 0.102, 0.52), Vector3(0.68, 0.08, 0.83), "fabric")
-	_box(_home, seat + Vector3(-0.18, 0.16, 0.68), Vector3(0.29, 0.12, 0.48), "cream").rotation.y = 0.13
 	_station("bench", seat + Vector3(0.52, 0.23, 0), Vector3(0.16, 0.66, 2.17))
 
 
@@ -512,22 +532,6 @@ func _supply_crates() -> void:
 	_crate(_sorted_crates, crate + Vector3(0.16, 0.54, -0.35), Vector3(0.68, 0.40, 0.71), false)
 	_crate(_sorted_crates, crate + Vector3(0.15, 0.47, 0.42), Vector3(0.71, 0.26, 0.52), false)
 	_station("crates", crate + Vector3(-0.56, 0.26, 0), Vector3(0.18, 0.74, 1.42))
-
-
-func _sleeping_area() -> void:
-	for offset in [-0.72, 0.82]:
-		var bed := Vector3(-3.85, 0.16, 4.32 + offset)
-		var mat := _box(_home, bed, Vector3(1.77, 0.16, 0.87), "fabric")
-		mat.rotation.y = 0.045 * signf(offset)
-		_box(_home, bed + Vector3(-0.63, 0.12, 0), Vector3(0.46, 0.14, 0.64), "cream")
-		_box(_home, bed - Vector3(0, 0.105, 0), Vector3(1.91, 0.10, 0.90), "timber")
-	var sheet := _box(_home, Vector3(-4.76, 1.10, 4.45), Vector3(0.067, 1.38, 2.6), "fabric")
-	sheet.rotation.x = 0.025
-	_rod(_home, Vector3(-4.70, 1.83, 3.10), Vector3(-4.70, 1.83, 5.83), 0.012, "iron")
-	for z in [3.46, 3.94, 4.54, 5.16, 5.55]:
-		_box(_home, Vector3(-4.712, 1.10, z), Vector3(0.038, 1.33, 0.043), "blue")
-	var poster := Vector3(-4.74, 1.82, 1.72)
-	_sign(_home, "THREE CUPS", poster, Vector2(0.74, 0.34), PI / 2.0, "red")
 
 
 func _noticeboard() -> void:
@@ -595,17 +599,14 @@ func _build_crisis() -> void:
 				0.012 + 0.008 * sin(index), "black")
 		if index % 4 == 0:
 			_rod(_damage, Vector3(4.763, height, z), Vector3(4.763, height - 0.07, z + 0.28), 0.014, "black")
-	_box(_seal, Vector3(0, 1.52, -17.65), Vector3(8.0, 2.96, 0.15), "iron")
-	for i in range(14):
-		var y := 0.15 + i * 0.204
-		_box(_seal, Vector3(0, y, -17.54), Vector3(8.07, 0.072, 0.18), "rust" if i % 3 == 0 else "iron")
+	_passage_art.damaged_shutter(self, _seal)
 	for x in [-3.85, 3.85]:
 		_box(_seal, Vector3(x, 1.42, -17.43), Vector3(0.30, 2.78, 0.23), "concrete")
 	for i in range(16):
 		var x := -3.92 + i * 0.49
 		var y := _random.randf_range(0.22, 0.46)
 		_box(_seal, Vector3(x, y * 0.5, -17.45), Vector3(0.56, y, 0.34), "concrete").rotation.y = _random.randf_range(-0.13, 0.13)
-	_sign(_seal, "ACCESS SEALED", Vector3(0, 1.76, -17.35), Vector2(2.36, 0.42), 0.0, "red")
+	_sign(_seal, "ACCESS SEALED", Vector3(0, 1.76, -17.23), Vector2(2.36, 0.42), 0.0, "red")
 	# Keep the temporary gate outside the bake hierarchy. The path is needed after it rises.
 	_seal_body = _body(self, Vector3(0, 1.52, -17.62), Vector3(9.65, 3.03, 0.22), 0)
 
@@ -625,40 +626,54 @@ func _build_navigation() -> void:
 	_region.bake_navigation_mesh(false)
 
 
+func _refresh_mode() -> void:
+	if _show_title != _title_scene():
+		_apply_chapter(Run.chapter)
+
+
+func _title_scene() -> bool:
+	return Run.mode in ["menu", "credits"] or (Run.mode == "settings" and Run.settings_return == "menu")
+
+
 func _apply_chapter(chapter: int) -> void:
 	_chapter = chapter
-	_damage.visible = chapter >= 5
-	_seal.visible = chapter == 6
-	_seal_body.set_deferred("collision_layer", 1 if _seal.visible else 0)
-	_south_seal_body.set_deferred("collision_layer", 1 if _damage.visible else 0)
-	_sky.fog_density = 0.026 if chapter >= 5 else 0.017
+	_show_title = _title_scene()
+	var crisis := chapter >= 5 and not _show_title
+	_damage.visible = crisis
+	_gate_beacon.visible = crisis
+	_seal.visible = chapter == 6 and not _show_title
+	_seal_body.set_deferred("collision_layer", 1 if chapter == 6 else 0)
+	_south_seal_body.set_deferred("collision_layer", 1 if chapter >= 5 else 0)
+	_sky.fog_density = 0.018 if crisis else 0.010
 	for index in range(_corridor_lights.size()):
-		var failed := chapter >= 5 and [0, 1, 3].has(index)
-		_corridor_lights[index].light_energy = 0.12 if failed else 1.6
+		var failed := crisis and [0, 1, 3].has(index)
+		var habitation := index == 3 or index == 4
+		_corridor_lights[index].light_energy = 0.025 if failed else (0.19 if habitation else 1.36)
 		_corridor_glass[index].material_override = _surfaces["nightlight"] if failed else _surfaces["light"]
-	_emergency_light.light_energy = 0.87 if chapter >= 5 else 0.0
+	_emergency_light.light_energy = 0.87 if crisis else 0.0
 	_refresh_story_props()
 
 
 func _refresh_story_props() -> void:
-	var occupied: bool = _chapter >= 3 or (_chapter == 2 and Run.flags.get("share", false))
+	var occupied: bool = _show_title or _chapter >= 3 or (_chapter == 2 and Run.flags.get("share", false))
 	_home.visible = occupied
-	_food_tins.visible = not Run.flags.get("food", false)
-	_sorted_crates.visible = Run.flags.get("prepare", false)
-	_home_light.light_energy = 2.60 if occupied else 0.24
-	if _chapter >= 5:
-		_home_light.light_energy = 0.86
+	_food_tins.visible = _show_title or not Run.flags.get("food", false)
+	_sorted_crates.visible = _show_title or Run.flags.get("prepare", false)
+	_home_light.light_energy = 1.84 if occupied else 0.22
+	_wall_lantern_light.light_energy = 1.04 if occupied else 0.0
+	_seat_lamp.light_energy = 0.84 if occupied else 0.0
+	if _chapter >= 5 and not _show_title:
+		_home_light.light_energy = 1.02
+		_wall_lantern_light.light_energy = 0.44
+		_seat_lamp.light_energy = 0.10
 	var powered: bool = Run.flags.get("stabilize", false)
 	_service_light.light_energy = 1.8 if powered else 0.64
 	_service_light.light_color = Color("afcaca") if powered else Color("809cbf")
 
 
 func _fluorescent(center: Vector3, parent: Node3D, dim: bool) -> void:
-	_box(parent, center, Vector3(0.50, 0.13, 1.90), "iron")
-	var glass := _box(parent, center - Vector3(0, 0.081, 0), Vector3(0.28, 0.055, 1.62), "nightlight" if dim else "light")
-	for z in [-0.78, 0.78]:
-		_box(parent, center + Vector3(0, -0.092, z), Vector3(0.43, 0.051, 0.05), "iron")
-	var fixture := _light(center - Vector3(0.0, 0.27, 0), Color("abc4c4") if not dim else Color("8aaeb6"),
+	var glass := _passage_art.fluorescent(self, parent, center, dim)
+	var fixture := _light(center - Vector3(0.0, 0.27, 0), Color("d1dbd9") if not dim else Color("a4b5bb"),
 			0.73 if dim else 1.6, 7.1 if not dim else 6.0)
 	if not dim:
 		_corridor_lights.append(fixture)
@@ -686,18 +701,6 @@ func _tin(parent: Node3D, center: Vector3, color: String) -> void:
 	_cylinder(parent, center, 0.075, 0.075, 0.15, "iron")
 	_cylinder(parent, center, 0.077, 0.077, 0.091, color)
 	_cylinder(parent, center + Vector3.UP * 0.072, 0.081, 0.081, 0.011, "cream")
-
-
-func _lantern(parent: Node3D, center: Vector3) -> void:
-	_cylinder(parent, center, 0.139, 0.145, 0.10, "rust")
-	_cylinder(parent, center + Vector3.UP * 0.14, 0.092, 0.106, 0.24, "warm")
-	_cylinder(parent, center + Vector3.UP * 0.28, 0.154, 0.126, 0.067, "iron")
-	for a in [0.0, 1.58, 3.14, 4.72]:
-		var offset := Vector3(cos(a) * 0.12, 0.0, sin(a) * 0.12)
-		_rod(parent, center + offset, center + offset + Vector3.UP * 0.29, 0.015, "iron")
-	_rod(parent, center + Vector3(-0.12, 0.29, 0), center + Vector3(-0.087, 0.41, 0), 0.011, "iron")
-	_rod(parent, center + Vector3(0.12, 0.29, 0), center + Vector3(0.087, 0.41, 0), 0.011, "iron")
-	_rod(parent, center + Vector3(-0.09, 0.41, 0), center + Vector3(0.09, 0.41, 0), 0.011, "iron")
 
 
 func _station(id: String, center: Vector3, size: Vector3) -> void:

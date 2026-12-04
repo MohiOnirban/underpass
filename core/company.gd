@@ -1,7 +1,7 @@
 extends RefCounted
 ## Optional table conversation and a game played with the loose washers.
 
-const MINT := Color("#a5d5bd")
+const MINT := Color("#d6c097")
 const BRASS := Color("#edbb72")
 const WASHERS := 9
 
@@ -97,10 +97,9 @@ static func _table(host: CanvasLayer, left: int, exchange: String) -> void:
 	_clear(host)
 	host._heading("AT THE TABLE WITH IVO", "Last Washer")
 	host._text("Take turns removing one or two washers. Whoever takes the last one washes the mugs.", 19)
-	var pile := PackedStringArray()
-	for index in range(WASHERS):
-		pile.append("◉" if index < left else "·")
-	host._text("  ".join(pile), 27, BRASS)
+	host.table_view.emit(true)
+	var physical := host.get_tree().get_first_node_in_group("tabletop")
+	if physical != null: physical.show_pile(left)
 	host._text("%d left. %s" % [left, exchange], 17, MINT)
 	if left == 0:
 		host._button("Play again", _table.bind(host, WASHERS, "Ivo pushes the washers into the middle.")).grab_focus()

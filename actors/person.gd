@@ -33,7 +33,7 @@ func _ready() -> void:
 	_stand_height = 2.08 if kind == "shade" else (1.87 if kind == "human" else 1.82)
 	_capsule.radius = 0.27 if kind != "shade" else 0.30
 	_shape.shape = _capsule
-	_adjust_capsule(false)
+	_adjust_capsule("")
 	add_child(_shape)
 	# The baked floor is raised by one voxel plus its collision margin.
 	_nav.path_height_offset = 0.26
@@ -70,7 +70,7 @@ func go(at: Vector3, speed: float, toward := Vector3.INF, posture := "") -> void
 
 func pose_now(posture: String) -> void:
 	stance = posture
-	_adjust_capsule(posture in ["hide", "flinch"])
+	_adjust_capsule(posture)
 	_figure.animate(0, 0, posture, tension, true)
 
 
@@ -119,10 +119,13 @@ func update_motion(delta: float) -> void:
 	velocity.x = motion.x
 	velocity.z = motion.z
 	velocity.y = 0.0 if is_on_floor() else maxf(-20.0, velocity.y - delta * 18.0)
-	var posture := _gesture if _gesture_left > 0.0 else stance
-	_adjust_capsule(posture in ["hide", "flinch"])
+	var posture := stance
+	if _gesture_left > 0.0:
+		posture = "sit_talk" if _gesture == "talk" and stance.begins_with("sit") else _gesture
+	_adjust_capsule(posture)
 	move_and_slide()
-	if motion.length_squared() > 0.01 and not (posture == "kick"):
+	var folding := kind == "shade" and posture == "flinch"
+	if motion.length_squared() > 0.01 and posture != "kick" and not folding:
 		_face(global_position + motion, delta)
 	elif facing != Vector3.INF and posture != "kick":
 		_face(facing, delta)
@@ -150,8 +153,9 @@ func _next_position() -> Vector3:
 	return _nav.get_next_path_position()
 
 
-func _adjust_capsule(crouch: bool) -> void:
-	var height := 1.37 if crouch else _stand_height
+func _adjust_capsule(posture: String) -> void:
+	var lowered := posture in ["hide", "flinch"] or posture.begins_with("sit")
+	var height := 1.37 if lowered else _stand_height
 	if is_equal_approx(_capsule.height, height):
 		return
 	_capsule.height = height

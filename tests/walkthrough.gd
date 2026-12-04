@@ -100,6 +100,19 @@ func tap(code: Key) -> void:
 	key(code, false)
 	await frames(1)
 
+func click_at(point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	get_viewport().push_input(motion, true)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		event.position = point
+		event.pressed = down
+		get_viewport().push_input(event, true)
+		await frames(1)
+
 func buttons() -> Array[Button]:
 	var result: Array[Button] = []
 	for node in game.find_children("*","Button",true,false):
@@ -204,6 +217,7 @@ func _walkthrough() -> void:
 	await frames(5)
 	verify(game.player.camera != null and Run.mode == "menu", "Shipping scene and main menu")
 	if route == "together":
+		verify_title()
 		var sign_text: Array[String] = []
 		for sign_label in game.level.find_children("*","Label3D",true,false):
 			if sign_label.is_visible_in_tree(): sign_text.append(sign_label.text.strip_edges())
@@ -318,7 +332,26 @@ func _walkthrough() -> void:
 	await press("Back")
 	await press("Return to title")
 	verify(Run.mode == "menu","Return to title")
+	if route == "together": verify_title()
 	finished()
+
+func verify_title() -> void:
+	verify(get_viewport().get_camera_3d() == game.vista and game.level.get_node("PedestrianPassage/OccupiedShelter").is_visible_in_tree(),"Title looks into the occupied shelter")
+	for visitor in ["mara","ivo"]:
+		var person := actor(visitor)
+		var motion := person.find_child("AnimationPlayer",true,false) as AnimationPlayer
+		var body := person.find_child("Body",true,false) as MeshInstance3D
+		verify(person.is_visible_in_tree() and motion != null and motion.current_animation.begins_with("sit"),"Seated title performance for "+visitor)
+		verify(body != null and body.skin != null and body.skin.get_bind_count() > 20 and body.find_blend_shape_by_name("mouth_open") >= 0,"Bound face and body for "+visitor)
+	verify(not actor("shade").is_visible_in_tree() and not actor("human").is_visible_in_tree(),"Title clears both encounter actors")
+
+func verify_portrait(visitor: String) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var face := actor(visitor).global_position + Vector3.UP * 1.14
+	var on_screen := camera.unproject_position(face)
+	var rows := game.get_node("Handwork").get("rows") as Control
+	verify(Run.mode == "panel" and Run.panel_id == visitor and camera == game.vista,"World E selects the portrait camera for "+visitor)
+	verify(camera.is_position_in_frustum(face) and get_viewport().get_visible_rect().has_point(on_screen) and on_screen.x < rows.get_global_rect().position.x,"Portrait face visible beside the dialogue for "+visitor)
 
 func menu_settings() -> void:
 	await press("settings")
@@ -410,6 +443,7 @@ func company_extras() -> void:
 	}
 	for visitor: String in ["mara","ivo"]:
 		await station(visitor)
+		verify_portrait(visitor)
 		var initial := Run.home_connections()
 		for topic: Array in topics[visitor]:
 			for response in [1,3]:
@@ -421,35 +455,89 @@ func company_extras() -> void:
 		if visitor == "mara": await press("Step away")
 	var before := Run.home_connections()
 	await press("Play Last Washer")
+	verify_pile(9)
+	# The headless display is square. Letterbox it at the project's 16:9
+	# content size to exercise a live resize while the washer panel is open.
+	var window := get_window()
+	var initial_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	await frames(3)
+	verify(is_equal_approx(get_viewport().get_visible_rect().size.aspect(),16.0/9.0),"Washer view at the shipping aspect ratio")
+	verify_pile(9)
+	window.content_scale_aspect = initial_aspect
+	await frames(3)
 	verify(panel_contains("9 left."),"Last Washer starts with nine pieces")
 	await press("Take one washer")
+	verify_pile(6)
 	verify(panel_contains("6 left."),"Ivo takes a legal reply")
 	await press("Take one washer")
+	verify_pile(4)
 	verify(panel_contains("4 left."),"Second player and companion turns")
 	await press("Take one washer")
+	verify_pile(2)
 	verify(panel_contains("2 left."),"Two pieces remain")
 	await press("Take two washers")
+	verify_pile(0)
 	verify(panel_contains("You take the last one") and find_button("Take one washer") == null,"Player takes last piece and loses")
 	verify(Run.home_connections() == before+1,"Last Washer earns a board connection")
 	await press("Play again")
+	verify_pile(9)
 	for i in 4: await press("Take one washer")
 	verify(panel_contains("Ivo takes the last one"),"Companion takes last piece and loses rematch")
 	verify(Run.home_connections() == before+1,"Washer rematch grants no duplicate connection")
 	await press("Back to Ivo")
+	verify_portrait("ivo")
 	await press("Step away")
+	verify(get_viewport().get_camera_3d() == player.camera,"Stepping away restores first person")
 	verify(Run.mode == "play" and Run.target() == "home","Company menus return to shelter")
 	
+func verify_pile(expected: int) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var plate: Control = game.get_node("Handwork").rows.get_parent()
+	var count := 0
+	for token: MeshInstance3D in game.tabletop.tokens:
+		if token.is_visible_in_tree():
+			count += 1
+			var bounds := token.get_aabb()
+			var visible_piece := token.mesh != null
+			for corner in 8:
+				var at := token.to_global(bounds.get_endpoint(corner))
+				var point := camera.unproject_position(at)
+				if not camera.is_position_in_frustum(at) or plate.get_global_rect().has_point(point):
+					visible_piece = false
+			verify(visible_piece,"Whole washer visible beside the game instructions")
+	verify(count == expected,"Physical washer pile displays "+str(expected))
+
 func play_board() -> void:
+	var table: Node3D = game.tabletop
+	var camera := get_viewport().get_camera_3d()
+	var cells: Array = game.interface.board_cells
+	var board := game.level.find_child("Board_ThreeInARow",true,false) as Node3D
+	verify(board != null and board.is_visible_in_tree() and board.global_position.distance_to(table.cell_center(4)) < 0.015
+		and cells.size() == 9 and table.tokens.size() == 9 and camera == game.vista,"Nine clickable squares centered on the physical board")
+	if failed: return
+	for index in cells.size():
+		var center := camera.unproject_position(table.cell_center(index))
+		var hits: Array[int] = []
+		for other in cells.size():
+			if cells[other]._has_point(center - cells[other].global_position):
+				hits.append(other)
+		verify(hits == [index],"Projected square uniquely contains its physical center "+str(index+1))
 	for _turn in 5:
-		var cells: Array[Button] = []
-		for b in buttons():
-			if b.text.strip_edges() == "": cells.append(b)
-		verify(not cells.is_empty(),"Board has an empty, enabled square")
+		var index := Run.board.find("")
+		verify(index >= 0 and not cells[index].disabled,"Board has an empty, enabled square")
 		if failed: return
 		var before := Run.board.count("")
-		cells[0].pressed.emit()
-		await frames(1)
-		verify(Run.board.count("X") > 0 and Run.board.count("") < before,"Washer placed on board")
+		await click_at(camera.unproject_position(table.cell_center(index)))
+		verify(Run.board[index] == "X" and Run.board.count("") < before,"Mouse click places washer in selected square")
+		var mark_meshes := {}
+		for i in 9:
+			var token: MeshInstance3D = table.tokens[i]
+			verify(token.is_visible_in_tree() == (Run.board[i] != ""),"Physical piece visibility matches square "+str(i+1))
+			if token.visible:
+				verify(token.mesh != null and token.global_position.distance_to(table.cell_center(i)) < 0.025,"Piece on its marked square "+str(i+1))
+				mark_meshes[Run.board[i]] = token.mesh
+		if mark_meshes.size() == 2: verify(mark_meshes.X != mark_meshes.O,"Player washers and companion rings use different meshes")
 		var snapshot := Run.board.duplicate()
 		await tap((KEY_1 + Run.board.find("X")) as Key)
 		verify(Run.board == snapshot,"Occupied board cell ignores keyboard retry")
