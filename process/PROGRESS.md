@@ -29,3 +29,6 @@ Stored and byte-compared six concept frames and their guide. The pre-overhaul RC
 
 ## 2026-12-04 23:35 CST (Asia/Shanghai)
 The first rendered shelter now has real scanned furnishings, textured masonry and separate seated skinned actors. Reviewed its wide gameplay frame and table close-up against Image 01. Requested stronger wear and layered personal possessions, drier neutral floors, better shadow falloff and a visible cup in Mara's hands. Approved carrying the materials into the passage. A Metal play capture verified mouse selection on the physical board. Before integrating the new models, the UI/board changes passed 1,081 source assertions. Integrated asset and performance verification is in progress.
+
+## 2026-12-04 23:40 CST (Asia/Shanghai)
+First-person equipment now uses posed anatomical hands, shared cropped skin maps, tailored sleeves and the new 3D flashlight and sidearm. Seven hardware renders covered grip, recoil and charging. Source and asset provenance are in gameplay/art/. The character artist also fixed a seated collision intercepting the bench. QA is now checking the integrated level, both games and saves.
