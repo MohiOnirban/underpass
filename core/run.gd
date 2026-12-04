@@ -14,6 +14,7 @@ signal board_updated()
 const Book = preload("res://story/book.gd")
 const Grid = preload("res://core/grid.gd")
 const TITLES := ["The Arrival", "The Strangers", "A Temporary Home", "Something in the Darkness", "The Discovery", "Trapped", "The Escape"]
+const CHECKPOINTS := {1:"start", 2:"hatch", 3:"table", 4:"table", 5:"switch", 6:"cover", 7:"winch"}
 const OPTIONS := {"sensitivity": 1.0, "volume": 0.75, "quality": true, "captions": true}
 var mode := "menu"
 var chapter := 1
@@ -132,10 +133,12 @@ func _enter_step() -> void:
 		step = Book.BEATS.size() - 1
 		_finish()
 		return
+	while _beat().ch == 2 and flags.get("early_" + str(_beat().id), false):
+		step += 1
 	var next_chapter := int(_beat().ch)
 	if next_chapter != chapter:
 		chapter = next_chapter
-		_checkpoint_anchor = {2:"hatch", 3:"table", 4:"table", 5:"switch", 6:"cover", 7:"winch"}.get(chapter, "start")
+		_checkpoint_anchor = str(CHECKPOINTS[chapter])
 		if chapter == 6:
 			remaining = 100.0 + (35.0 if flags.get("gift", false) else 0.0) + (12.0 if flags.get("spare", false) else 0.0) + (18.0 if flags.get("prepare", false) else 0.0)
 		chapter_changed.emit(chapter)
@@ -202,7 +205,9 @@ func _optional(id: String) -> Dictionary:
 
 func home_connections() -> int:
 	var count := 0
-	for key in ["bench","board_done","gift","story_ivo"]:
+	if flags.get("bench",false) or flags.get("conversation_mara",false): count += 1
+	if flags.get("story_ivo",false) or flags.get("conversation_ivo",false): count += 1
+	for key in ["board_done","gift"]:
 		if flags.get(key, false): count += 1
 	return count
 
@@ -213,6 +218,8 @@ func _activity(id: String) -> Dictionary:
 
 func prompt_for(id: String) -> String:
 	if mode != "play": return ""
+	if chapter == 2 and _can_meet_early(id):
+		return str(_arrival_activity(id).prompt)
 	if id == target(): return str(_beat().prompt)
 	if chapter == 3:
 		match id:
@@ -231,6 +238,16 @@ func prompt_for(id: String) -> String:
 func act(id: String) -> void:
 	if mode != "play" or id.is_empty(): return
 	if chapter == 3 and _home_action(id): return
+	if chapter == 2 and _can_meet_early(id):
+		var arrival := _arrival_activity(id)
+		flags["early_" + id] = true
+		_apply_effect(str(arrival.get("effect","")))
+		interaction.emit(id)
+		var dialogue: Array = arrival.lines.duplicate(true)
+		if id == "ivo" and target() == "mara":
+			dialogue.push_front(["Mara","Easy on that ankle. You can let go of my arm now."])
+		_dialogue(dialogue,"")
+		return
 	if id == target() and id != "home":
 		if (chapter == 1 and id == "radio") or (chapter == 6 and id in ["fuse","winch"]) or (id == "exit" and not flags.get("rescue",false)):
 			open_panel(id)
@@ -259,6 +276,16 @@ func _read_optional(id: String, extra: Dictionary) -> void:
 	_apply_effect(str(extra.get("effect", "")))
 	interaction.emit(id)
 	_dialogue(extra.lines, "")
+
+func _arrival_activity(id: String) -> Dictionary:
+	for beat: Dictionary in Book.BEATS:
+		if beat.ch == 2 and beat.id == id: return beat
+	return {}
+
+func _can_meet_early(id: String) -> bool:
+	if id not in ["ivo","pantry"] or target() == id or flags.get("early_" + id,false): return false
+	if id == "ivo": return target() == "mara"
+	return target() in ["mara","ivo"]
 
 func _complete_beat() -> void:
 	var id := target()
@@ -506,9 +533,18 @@ func _read_save() -> Dictionary:
 		if not data.has_section_key("run", key): return {}
 		record[key] = data.get_value("run",key)
 	if typeof(record.step) != TYPE_INT or record.step < 0 or record.step >= Book.BEATS.size(): return {}
-	if Book.BEATS[record.step].ch != record.chapter or typeof(record.flags) != TYPE_DICTIONARY or typeof(record.inventory) != TYPE_DICTIONARY: return {}
+	if typeof(record.chapter) != TYPE_INT or Book.BEATS[record.step].ch != record.chapter: return {}
+	if typeof(record.flags) != TYPE_DICTIONARY or typeof(record.inventory) != TYPE_DICTIONARY: return {}
+	if typeof(record.lamp) != TYPE_BOOL or typeof(record.games) != TYPE_INT or record.games < 0: return {}
+	if typeof(record.anchor) != TYPE_STRING or record.anchor != CHECKPOINTS[record.chapter]: return {}
+	for key in ["health","power","remaining"]:
+		if typeof(record[key]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(record[key])): return {}
+	if record.health <= 0 or record.health > 100 or record.power < 0 or record.power > 100: return {}
+	if record.remaining < 0 or record.remaining > 165 or (record.chapter == 6 and record.remaining <= 0): return {}
 	for key in ["food","cell","ammo","dressings"]:
-		if typeof(record.inventory.get(key)) != TYPE_INT: return {}
+		if typeof(record.inventory.get(key)) != TYPE_INT or record.inventory[key] < 0: return {}
+	for key in record.flags:
+		if typeof(key) not in [TYPE_STRING, TYPE_STRING_NAME] or typeof(record.flags[key]) != TYPE_BOOL: return {}
 	return record
 
 func has_save() -> bool:

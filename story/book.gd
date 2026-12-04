@@ -30,7 +30,7 @@ const BEATS: Array = [
 	},
 	{
 		"ch": 2, "id": "mara",
-		"objective": "Speak to the woman by the landing.",
+		"objective": "Two people have come down the steps. Make room for them.",
 		"prompt": "Hear the woman out",
 		"lines": [
 			["Mara", "I'm going to put this wrench down. It's the only heavy thing I've got."],
@@ -40,7 +40,7 @@ const BEATS: Array = [
 	},
 	{
 		"ch": 2, "id": "ivo",
-		"objective": "Ask the courier what happened upstairs.",
+		"objective": "Hear the courier’s side of the story.",
 		"prompt": "Speak to the courier",
 		"lines": [
 			["Ivo", "It's a twenty-three-year-old ankle and it turned all by itself, thanks."],

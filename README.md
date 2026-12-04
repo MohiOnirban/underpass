@@ -1,0 +1,46 @@
+# UNDERPASS
+
+*The world above is at war. Below, life goes on.*
+
+A single-player, offline first-person story set in one pedestrian underpass in Orrel. You find shelter, get to know Mara and Ivo, and decide what to do when the north gate starts to close.
+
+![Mara and Ivo in their shelter](evidence/03-shelter.png)
+
+## Play on macOS
+
+Download **UNDERPASS-macOS-1.0.0-rc1.zip** from the [release page](https://github.com/MohiOnirban/underpass/releases/tag/v1.0.0-rc1). Extract the archive and open **UNDERPASS.app**. This release candidate is ad-hoc signed. If macOS asks for approval, use the app-specific **Open Anyway** control in System Settings → Privacy & Security after trying to open it.
+
+Choose **New game** to start at the south stairs. **Continue** restores the start of the most recent chapter. Progress and settings are stored locally. You can return to the title and revisit the last chapter to see the other ending.
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Walk and look | W A S D or arrow keys, mouse |
+| Sprint, crouch | Hold Shift, hold C or Ctrl |
+| Interact, talk, kick the ball | Aim at the person or object and press E |
+| Flashlight, replace cell or wind dynamo | F, R |
+| Use dressing, fire when equipped | H, left mouse button |
+| Read next line | Space, Enter, or Continue |
+| Board, conversations and machines | Click or use keyboard focus; 1–9 also place board pieces |
+| Pause, back out of an activity | Esc |
+
+The brass diamond marks a lead when someone needs your help. At home you decide how to spend the evening. Sit with Mara, play a board game, share pears or listen to Ivo. Football is optional. During the final choice, listen to both people before taking the stairs.
+
+## Run the source
+
+Open project.godot in Godot 4.7.2 and press F6 on core/main.tscn or F5 to launch the configured game. From a terminal on this Mac:
+
+```sh
+/Applications/Godot.app/Contents/MacOS/Godot --path .
+```
+
+Run the headless suite with `sh tests/run.sh`. Set `GODOT` to select another Godot executable. Test runs isolate their profiles in a temporary directory. To export, install Godot's matching macOS template, create `build/` and run:
+
+```sh
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-release macOS build/UNDERPASS-macOS-1.0.0-rc1.zip
+```
+
+## Development and verification
+
+[Game design](GAME_DESIGN.md) · [Story](STORY.md) · [Characters](CHARACTERS.md) · [Architecture](ARCHITECTURE.md) · [Asset credits](ASSET_LICENSES.md) · [Test report](TEST_REPORT.md) · [Current handoff](process/HANDOFF.md)

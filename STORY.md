@@ -2,7 +2,7 @@
 
 Orrel's municipal radio is telling people where the last north ferry will load and asking them to state the size of their party. Somewhere below it, three strangers are dividing two biscuits. By the time they can reach the ferry route, the answer to the radio's question will depend on a decision at the north stairs.
 
-The player starts just outside Passage 14. The story stays between the two stair mouths, the public walkway, and the municipal maintenance room. Orrel and the furniture depot belong to the places the characters still remember or might reach. The ferry itself is never seen.
+The player starts just outside Passage 04. The story stays between the two stair mouths, the public walkway, and the municipal maintenance room. Orrel and the furniture depot belong to the places the characters still remember or might reach. The ferry itself is never seen.
 
 ## Chapter route
 

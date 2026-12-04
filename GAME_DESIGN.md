@@ -11,3 +11,5 @@ In maintenance, visibility is the survival resource. The injured courier and agi
 The final decision trades Mara's strength at the handle against the risk of leaving Ivo. Clues, a recoverable flashlight and an explicit confirmation preserve the player's agency. Both endings answer the question asked by the ferry broadcast.
 
 See STORY.md for the chapter treatments, CHARACTERS.md for the cast and ARCHITECTURE.md for mechanics.
+
+Two tabletop games share the same social connection. Noughts and crosses uses washers and tin rings. Last Washer is Ivo's game to decide who washes the mugs. Taking either game up again is always optional.

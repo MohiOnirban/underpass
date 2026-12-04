@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Close-up views of the small things people do with their hands in the passage.
 
+const Company = preload("res://core/company.gd")
 const INK := Color("#152526")
 const PAPER := Color("#e8dfc7")
 const MINT := Color("#a5d5bd")
@@ -123,6 +124,8 @@ func _company() -> void:
 		_button("Set out the board",Run.visit.bind("board"))
 		if int(Run.inventory.food) > 0 and not Run.flags.get("gift",false):
 			_button("Open your last tin and share it",Run.visit.bind("gift"))
+
+	Company.populate(self, Run.panel_id)
 
 func _radio() -> void:
 	_heading("ORREL MUNICIPAL SERVICE  /  VHF", "Find the ferry broadcast")

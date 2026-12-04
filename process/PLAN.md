@@ -2,11 +2,16 @@
 
 - [x] Establish ownership and runtime contracts
 - [x] Write the seven-chapter beat sequence and both endings
-- [ ] Connect the scene, director, checkpoints and recreation
-- [ ] Integrate navigable map and first-person systems
-- [ ] Integrate companions, encounters, menus and audio
-- [ ] Verify physical progression, both endings, checkpoint recovery and settings
-- [ ] Capture real screenshots, export and launch the macOS release candidate
-- [ ] Publish documentation, evidence, source and playable release
+- [x] Connect the scene, director, checkpoints and recreation
+- [x] Integrate navigable map and first-person systems
+- [x] Integrate companions, encounters, menus and audio
+- [x] Verify physical progression, both endings, checkpoint recovery and settings
+- [x] Capture real screenshots, export and launch the macOS release candidate
+- [x] Publish documentation, evidence, source and playable release
 
 Creative integration: retain both approved ferry endings; verify a full route through the evening that never touches the football. Validate ways to linger with both people and ensure an explicit final choice before Ivo is left behind.
+
+### After the verified baseline
+- [x] Preserve all three supplied proposals verbatim and map their impact.
+- [ ] Integrate the narrative and environmental refinements in a subsequent pass, preserving the baseline tag.
+- [ ] Re-run both routes, capture and export a separately versioned refined build.

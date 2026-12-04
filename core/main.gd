@@ -44,6 +44,7 @@ func _ready() -> void:
 	interface.name = "Interface"
 	add_child(interface)
 	add_child(Benchwork.new())
+	add_child(preload("res://core/street_light.gd").new())
 	Run.restored.connect(_restore)
 	Run.mode_changed.connect(_mode)
 	Run.stage_changed.connect(_stage)
