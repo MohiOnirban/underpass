@@ -1,0 +1,4 @@
+# UNDERPASS handoff
+Updated 2026-12-04 16:11 CST (Asia/Shanghai).
+
+Godot 4.7.2 Mac, independent Git main. The source is split by ownership in AGENTS.md. World, story, player, ball, director, save support, board game and close-up panels exist. Chapter 3 is free-order: connect in two distinct ways, then volunteer for watch with Mara. Football is optional. See process/DECISIONS.md for the approved direction and process/PROGRESS.md for actual isolated checks. Agents are building actors/ and ui/ and validating tests/. Integrate the main scene, run tests with UNDERPASS_DATA_DIR in a temporary folder, inspect rendered screenshots, export macOS, launch the package and publish. The verified free template is /private/tmp/underpass-godot-4.7.2-macos.zip on this Mac. Remote is MohiOnirban/underpass; initial Git and CLI connections failed during TLS negotiation. No remote success yet.

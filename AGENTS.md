@@ -1,3 +1,6 @@
 # UNDERPASS development
 
 Read ARCHITECTURE.md before changing subsystem boundaries. The lead owns the project shell, contracts, integration, release and checkpoints. Gameplay owns gameplay/, level owns world/, narrative owns story/ and character/story notes, NPC owns actors/, UI and audio own ui/, QA owns tests/ and TEST_REPORT.md. Use the installed Godot executable /Applications/Godot.app/Contents/MacOS/Godot. Run tests against isolated user storage to preserve player progress. Keep work local and assets original. Scope commits to this independent repository.
+
+## Persistent memory
+Read process/HANDOFF.md, process/PLAN.md, process/PROGRESS.md and process/DECISIONS.md on entry. The lead owns these shared files during parallel work; specialists report real tests, issues, and next steps to the lead for inclusion. Update them at meaningful implementation checkpoints and before ending a session. Use dated entries with local time and zone (Asia/Shanghai); keep the handoff short and self-contained. Record reproducible QA details in TEST_REPORT.md and link them instead of copying them. Commit and push memory updates alongside implementation to the user's UNDERPASS repository. Never commit user saves, temporary tools or vendor export templates.
