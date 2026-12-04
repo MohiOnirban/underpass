@@ -1,0 +1,20 @@
+[gd_resource type="NoiseTexture2D" load_steps=4 format=3]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_water"]
+noise_type = 3
+seed = 231407
+frequency = 0.022
+fractal_octaves = 4
+fractal_lacunarity = 2.36
+
+[sub_resource type="Gradient" id="Gradient_channels"]
+offsets = PackedFloat32Array(0, 0.29, 0.51, 0.70, 1)
+colors = PackedColorArray(0.02, 0.32, 0.04, 1, 0.13, 0.57, 0.92, 1, 0.51, 0.82, 0.24, 1, 0.85, 0.20, 0.51, 1, 0.99, 0.04, 0.92, 1)
+
+[resource]
+width = 192
+height = 192
+seamless = true
+seamless_blend_skirt = 0.26
+color_ramp = SubResource("Gradient_channels")
+noise = SubResource("FastNoiseLite_water")

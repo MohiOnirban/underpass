@@ -47,3 +47,7 @@ Retained the Blender and scan preparation recipes in tools/characters/, tools/en
 
 ## 2026-12-05 07:14 CST (Asia/Shanghai)
 Read the complete combat pack, reviewed the ten concept sheets and established the subsystem contract. The current published Mac game is still v1.1.0-rc1. Independent specialists are implementing the fighter and camera, the three character rigs and combat animations, and the enemy approach and attack behavior. The lead is integrating the open crossing, shelter scenery, director and presentation. No combat route or quality gate has passed yet.
+
+
+## 2026-12-05 07:37 CST (Asia/Shanghai)
+Captured the first fight from the actual player camera on Apple M1 Metal. Fixed an offscreen title menu and widened the camera shoulder. Independent input QA completed block → parry → counter → knife pickup → holster → redraw and defeat → retry. Both enemy entrances work in the real level. All 63 rig checks passed. The new audio mix captured in Godot peaks at −9.4 dBFS in the staged fight. The first full crossing took an expert input driver 85.25 seconds. Repeated light attacks beat the later groups too easily. Refinement is underway on that balance, the floor and shadows, weapon grips, and close character detail. See [combat QA](../TEST_REPORT.md).

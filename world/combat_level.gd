@@ -1,0 +1,233 @@
+extends "res://world/level.gd"
+## A public crossing during evacuation. The original level's shell, collision and stair construction are shared.
+const Seats = preload("res://world/transit_seats.gd")
+const Crate = preload("res://world/environment_art/props/closed_case.glb")
+const Luggage = preload("res://world/environment_art/props/suitcase.glb")
+const Tools = preload("res://world/environment_art/props/toolbox.glb")
+const Basket = preload("res://world/environment_art/props/basket.glb")
+const Lantern = preload("res://world/environment_art/props/lantern.glb")
+const Dressing := preload("res://world/combat_art/crossing_dressing.gd")
+const CloudCover := preload("res://core/street_art/industrial_sunset_02_puresky/industrial_sunset_02_puresky.hdr")
+const STRIPS := [
+	Vector3(-0.43,3.27,-16.55),Vector3(0.40,3.28,-11.15),Vector3(-0.30,3.28,-5.42),
+	Vector3(0.06,3.28,0.08),Vector3(-0.49,3.26,5.52),Vector3(0.30,3.28,11.16),
+	Vector3(-0.16,3.27,16.27)
+]
+var gate := Node3D.new()
+var gate_open := false
+var gate_light: OmniLight3D
+var exit_sign: Label3D
+var _gate_height := 0.0
+var _strip_index := 0
+var _lights_with_shadows: Array[Light3D] = []
+var _dressing := Dressing.new()
+
+func _ready() -> void:
+	name = "Crossing"
+	add_to_group("passage")
+	_random.seed = 170418
+	_region.name = "PassageGeometry"
+	add_child(_region)
+	_staging_group(_damage,"AirRaidDamage")
+	for unused_room in [_home,_seal,_food_tins,_sorted_crates]:
+		unused_room.free()
+	_build_materials()
+	_dressing.finishes(self)
+	_build_environment()
+	_build_passage()
+	_build_access(1)
+	_build_access(-1)
+	# The public route is continuous. A recessed service shutter closes the former maintenance doorway.
+	_wall(Vector3(5.54,1.69,-7.06),Vector3(0.34,3.38,4.63),false)
+	for i in 26:
+		_box(_region,Vector3(5.28,0.11+i*0.103,-7.05),Vector3(0.15,0.11,4.54),"iron")
+	for z in [-9.30,-4.80]:
+		_box(_region,Vector3(5.02,1.35,z),Vector3(0.58,2.7,0.16),"chipped",true)
+	_box(_region,Vector3(5.06,-0.18,-7.05),Vector3(0.75,0.36,4.6),"screed",true)
+	_build_public_services()
+	_public_furnishings()
+	_dressing.inside(self,_region)
+	_dressing.street_landings(self,_region)
+	_exit_barrier()
+	_build_navigation()
+	preload("res://world/static_fixtures.gd").batch(_region,_corridor_glass)
+	_light_daylight_entries()
+	_update_crossing_quality()
+	Run.changed.connect(_update_crossing_quality)
+
+func _service_hatch() -> void:
+	pass
+
+func _north_gate() -> void:
+	pass
+
+func _build_environment() -> void:
+	super._build_environment()
+	_sky.ambient_light_color = Color("d2ccc0")
+	_sky.ambient_light_energy = 0.245
+	_sky.fog_density = 0.0048
+	_sky.fog_light_color = Color("656b6d")
+	_sky.fog_light_energy = 0.55
+	_sky.fog_sky_affect = 0.20
+	for child in get_children():
+		if child is DirectionalLight3D:
+			child.light_color = Color("e7e2d7")
+			child.light_energy = 1.03
+			child.rotation_degrees = Vector3(-32, -46, 0)
+			child.directional_shadow_max_distance = 62.0
+	if DisplayServer.get_name() == "headless":
+		return
+	var clouds := PanoramaSkyMaterial.new()
+	clouds.panorama = CloudCover
+	clouds.energy_multiplier = 0.72
+	var sky := Sky.new()
+	sky.sky_material = clouds
+	_sky.sky_rotation.y = 1.15
+	_sky.sky = sky
+	_sky.background_mode = Environment.BG_SKY
+	_sky.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_sky.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_sky.tonemap_exposure = 1.11
+	_sky.glow_intensity = 0.27
+	_sky.glow_bloom = 0.014
+	_sky.glow_hdr_threshold = 1.85
+	_sky.ssao_radius = 0.43
+	_sky.ssao_intensity = 1.64
+	_sky.ssao_light_affect = 0.33
+	if RenderingServer.get_current_rendering_method() in ["mobile", "forward_plus"]:
+		for z in [-8.9,8.9]:
+			var room := ReflectionProbe.new()
+			room.position = Vector3(0,1.69,z)
+			room.size = Vector3(9.77,3.65,18.3)
+			room.box_projection = true
+			room.interior = true
+			room.intensity = 0.61
+			room.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+			room.max_distance = 21.0
+			add_child(room)
+
+func _update_crossing_quality() -> void:
+	var high := bool(Run.settings.quality)
+	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
+	_sky.ssao_enabled = high and forward
+	_sky.glow_enabled = high
+	for light in _lights_with_shadows:
+		light.shadow_enabled = high
+
+func _build_public_services() -> void:
+	_passage_art._rng.seed = 29148
+	var scan := Dressing.BrokenConcrete
+	_passage_art._wet = _passage_art._condition(scan, Color("625e54"), true)
+	_passage_art._damp = _passage_art._condition(scan, Color("8d8271"), false)
+	for direction in [-1,1]:
+		_passage_art._stair_wear(self,_region,direction)
+	_passage_art._landing_overhead(self,_region,_damage)
+
+func _spot(origin: Vector3, aim: Vector3, color: Color, energy: float,
+		reach: float, aperture: float, cast_shadows: bool) -> SpotLight3D:
+	var lamp := SpotLight3D.new()
+	lamp.position = origin
+	lamp.light_color = color
+	lamp.light_energy = energy
+	lamp.spot_range = reach
+	lamp.spot_angle = aperture
+	lamp.spot_angle_attenuation = 1.5
+	lamp.spot_attenuation = 1.48
+	lamp.light_specular = 0.45
+	add_child(lamp)
+	lamp.look_at(aim, Vector3.FORWARD if absf(origin.direction_to(aim).y) > 0.97 else Vector3.UP)
+	if cast_shadows:
+		lamp.shadow_blur = 1.65
+		_lights_with_shadows.append(lamp)
+	return lamp
+
+func _fluorescent(_center: Vector3, parent: Node3D, _dim: bool) -> void:
+	var index := _strip_index
+	_strip_index += 1
+	var center: Vector3 = STRIPS[index]
+	var dead := index == 1
+	var weak := index == 3
+	var glass := _passage_art.fluorescent(self,parent,center,dead)
+	glass.material_override = _surfaces.out_tube if dead else _surfaces.wall_tube if weak else _surfaces.tube
+	_corridor_glass.append(glass)
+	if dead:
+		return
+	var tint := Color("f2eedb") if index % 3 != 2 else Color("d9e2df")
+	var from := center - Vector3.UP * 0.28
+	_spot(from,Vector3(center.x * 0.88,0,center.z + 0.47),tint,1.76 if weak else 4.45,7.15,62.0,not weak)
+	var bounce := _light(from - Vector3(0,0.11,0),tint,0.22 if weak else 0.63,6.1)
+	bounce.light_specular = 0.10
+
+func _light_daylight_entries() -> void:
+	for end in [-1,1]:
+		var flood := _spot(Vector3(-3.35,7.8,end*23.80),Vector3(1.18,0.18,end*15.7),
+			Color("d2dce4"),6.9,18.5,34.0,true)
+		flood.light_specular = 0.64
+		var reflected_day := _light(Vector3(2.45,3.94,end*24.1),Color("c7d3db"),1.28,10.0)
+		reflected_day.light_specular = 0.28
+
+func _public_furnishings() -> void:
+	for side in [-1,1]:
+		var zmarks := [-11.5,3.4,11.6] if side < 0 else [-13.4,1.7,10.2]
+		for z: float in zmarks:
+			var seat := Seats.new()
+			seat.position = Vector3(side * 4.20,0,z)
+			seat.rotation.y = -side * PI/2
+			seat.finish = Color("7a929b") if side < 0 else Color("778279")
+			_region.add_child(seat)
+			_body(_region,Vector3(side*4.21,0.36,z),Vector3(0.77,0.72,2.25),1)
+	for data in [[Crate,Vector3(3.78,0,-3.9),-0.12,0.95],[Crate,Vector3(4.0,0,-2.81),1.40,0.77],
+			[Luggage,Vector3(-4.18,0.03,1.56),1.29,0.9],[Tools,Vector3(-4.11,0.02,-9.71),0.19,0.88],
+			[Basket,Vector3(4.12,0.03,12.23),-0.40,1.1],[Crate,Vector3(-3.97,0,6.80),1.49,1.0]]:
+		var prop: Node3D = data[0].instantiate()
+		prop.position = data[1]
+		prop.rotation.y = data[2]
+		prop.scale = Vector3.ONE*float(data[3])
+		_region.add_child(prop)
+		_body(_region,prop.position+Vector3.UP*0.23,Vector3(0.65,0.46,0.68)*float(data[3]),1)
+	var lamp: Node3D = Lantern.instantiate()
+	lamp.position = Vector3(-4.0,0.53,6.86)
+	_region.add_child(lamp)
+	var warmth := _light(lamp.position+Vector3(0.16,0.28,0),Color("edb882"),1.6,5.1)
+	warmth.light_specular = 0.25
+	var count := 0
+	for z in [-13.4,-5.1,4.3,13.7]:
+		var side := -1 if count % 2 == 0 else 1
+		_passage_art.sconce(_region,Vector3(side*4.68,2.03,z),-side*PI/2,0.92)
+		var pool := _light(Vector3(side*4.21,2.18,z),Color("ead4b6") if side<0 else Color("d5e0df"),0.88,5.7)
+		pool.light_specular = 0.5
+		count += 1
+
+func _exit_barrier() -> void:
+	gate.name = "EvacuationGate"
+	gate.position = Vector3(0,3.04,-30.6)
+	add_child(gate)
+	for x in [-4.35,4.35]:
+		_box(_region,gate.position+Vector3(x,1.57,0),Vector3(0.14,3.25,0.24),"iron",true)
+	for i in 24:
+		_box(gate,Vector3(-4.20+i*0.365,1.09,0),Vector3(0.037,2.17,0.045),"iron")
+	for y in [0.12,1.02,1.16,2.12]:
+		_box(gate,Vector3(0,y,0),Vector3(8.65,0.055,0.085),"iron")
+	_body(gate,Vector3(0,1.09,0),Vector3(8.67,2.18,0.12),1)
+	_box(_region,Vector3(0,6.12,-30.56),Vector3(8.82,0.4,0.35),"iron")
+	_sign(_region,"NORTH QUAY    /    FERRY",Vector3(0,6.10,-30.35),Vector2(3.7,0.37),0,"band")
+	gate_light = _light(Vector3(-3.80,5.15,-30.12),Color("ff765a"),2.2,5.4)
+	exit_sign = Label3D.new()
+	exit_sign.position = Vector3(-3.40,5.20,-30.30)
+	exit_sign.pixel_size = 0.0035
+	exit_sign.font_size = 56
+	exit_sign.outline_size = 0
+	exit_sign.modulate = Color("ffb29b")
+	add_child(exit_sign)
+	set_escape(false)
+
+func set_escape(open: bool) -> void:
+	gate_open = open
+	if exit_sign:
+		exit_sign.text = "BOARDING" if open else "STAND BY"
+		exit_sign.modulate = Color("b6e0c4") if open else Color("ffb29b")
+		gate_light.light_color = exit_sign.modulate
+
+func _process(delta: float) -> void:
+	_gate_height = move_toward(_gate_height,2.64 if gate_open else 0.0,delta*1.55)
+	gate.position.y = 3.04+_gate_height

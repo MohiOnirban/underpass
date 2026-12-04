@@ -1,0 +1,464 @@
+extends CharacterBody3D
+## Shared physical fighter. Local +Z faces forward. Seconds and distances are game tuning.
+
+signal downed(fighter: CharacterBody3D)
+signal impact(attacker: CharacterBody3D, victim: CharacterBody3D, kind: String, at: Vector3)
+signal cue(kind: String, at: Vector3)
+
+const WORLD_LAYER := 1
+const PLAYER_LAYER := 4
+const ENEMY_LAYER := 8
+const FIGHTER_MASK := WORLD_LAYER | PLAYER_LAYER | ENEMY_LAYER
+const FighterVisual := preload("res://actors/combat_visual.gd")
+const STEP_HEIGHT := 0.25
+const MAX_STAMINA := 100.0
+const WEAPONS := ["hands", "knife", "baton"]
+const REACH := {"hands": 1.28, "knife": 1.48, "baton": 1.82}
+const DAMAGE := {"hands": 15.0, "knife": 23.0, "baton": 26.0}
+const ATTACKS := ["light", "light2", "heavy", "counter"]
+
+var role := "civilian"
+var weapon := "hands"
+var hp := 100.0
+var max_hp := 100.0
+var stamina := MAX_STAMINA
+var action := "idle"
+var attack_phase := ""
+var attack_progress := 0.0
+var active := true:
+	set(value):
+		active = value
+		if not value:
+			_intent = Vector3.ZERO
+			velocity = Vector3.ZERO
+			_horizontal_velocity = Vector3.ZERO
+			_sprinting = false
+			set_guard(false)
+var capsule_radius := 0.34
+var capsule_height := 1.76
+
+var _visual: FighterVisual
+var _intent := Vector3.ZERO
+var _horizontal_velocity := Vector3.ZERO
+var _impulse := Vector3.ZERO
+var _phase_elapsed := 0.0
+var _duration := 0.0
+var _windup := 0.0
+var _contact_end := 0.0
+var _strike_heavy := false
+var _strike_resolved := false
+var _odd_light := false
+var _combo_left := 0.0
+var _guard_held := false
+var _parry_left := 0.0
+var _counter_left := 0.0
+var _stamina_delay := 0.0
+var _sprinting := false
+var _dodge_heading := Vector3.ZERO
+var _stride_distance := 0.0
+var _queued_equipment := ""
+var _employing := ""
+var _pickup_queued := false
+
+
+func _ready() -> void:
+	add_to_group("combat_fighters")
+	if role == "heavy":
+		capsule_radius = 0.40
+		capsule_height = 1.88
+		max_hp = 86.0
+	elif role == "standard":
+		max_hp = 46.0
+	hp = max_hp
+	collision_layer = PLAYER_LAYER if role == "civilian" else ENEMY_LAYER
+	collision_mask = FIGHTER_MASK
+	floor_snap_length = 0.36
+	floor_constant_speed = true
+	floor_max_angle = deg_to_rad(47.0)
+	safe_margin = 0.004
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = capsule_radius
+	capsule.height = capsule_height
+	var collider := CollisionShape3D.new()
+	collider.name = "FighterCapsule"
+	collider.position.y = capsule.height * 0.5
+	collider.shape = capsule
+	add_child(collider)
+	_visual = FighterVisual.new()
+	_visual.name = "Visual"
+	add_child(_visual)
+	_visual.setup(role)
+	_visual.equip(weapon)
+
+
+func drive(direction: Vector3, speed: float, _delta: float) -> void:
+	direction.y = 0.0
+	_intent = direction.limit_length() * maxf(0.0, speed) if active else Vector3.ZERO
+
+
+func face_toward(point: Vector3, max_turn: float = INF) -> void:
+	if action == "down" or action == "hit" or action == "dodge":
+		return
+	if action in ATTACKS and _phase_elapsed >= _windup * 0.58:
+		return
+	var direction := point - global_position
+	if Vector2(direction.x, direction.z).length_squared() > 0.0001:
+		var heading := atan2(direction.x, direction.z)
+		rotation.y = heading if is_inf(max_turn) else rotate_toward(rotation.y, heading, max_turn)
+
+
+func is_busy() -> bool:
+	return action != "idle" and action != "guard"
+
+
+func attack_reach(heavy: bool) -> float:
+	return float(REACH[weapon]) + (0.16 if heavy else 0.0) + (0.12 if role == "heavy" else 0.0)
+
+
+func try_attack(heavy: bool) -> bool:
+	if not active or hp <= 0.0 or (is_busy() and action != "parry"):
+		return false
+	var counter := _counter_left > 0.0
+	var cost := 8.0 if counter else (24.0 if heavy else 11.0)
+	if stamina < cost:
+		cue.emit("tired", global_position)
+		return false
+	var strike := "heavy" if heavy else ("light2" if _odd_light and _combo_left > 0.0 else "light")
+	if counter:
+		strike = "counter"
+		_counter_left = 0.0
+	_strike_heavy = heavy or counter
+	_odd_light = strike == "light"
+	_combo_left = 1.05
+	_strike_resolved = false
+	_parry_left = 0.0
+	var timing := _attack_timing(strike)
+	_windup = timing.x
+	_contact_end = timing.x + timing.y
+	_spend_stamina(cost)
+	_enter_action(strike, _contact_end + timing.z)
+	attack_phase = "windup"
+	cue.emit("windup", global_position + Vector3.UP * 1.1)
+	return true
+
+
+func try_dodge(direction: Vector3) -> bool:
+	if not active or hp <= 0.0 or (is_busy() and action != "parry"):
+		return false
+	if stamina < 22.0:
+		cue.emit("tired", global_position)
+		return false
+	direction.y = 0.0
+	_dodge_heading = direction.normalized() if direction.length_squared() > 0.01 else -global_basis.z
+	_parry_left = 0.0
+	_spend_stamina(22.0)
+	_enter_action("dodge", 0.43, global_basis.inverse() * _dodge_heading)
+	cue.emit("dodge", global_position)
+	return true
+
+
+func set_guard(held: bool) -> void:
+	if _guard_held == held:
+		return
+	_guard_held = held and active and hp > 0.0
+	if is_busy():
+		return
+	if _guard_held:
+		_parry_left = 0.16 if role == "civilian" else 0.0
+		_enter_action("guard", 0.0)
+		cue.emit("guard", global_position)
+	else:
+		_parry_left = 0.0
+		_enter_action("idle", 0.0)
+
+
+func set_weapon(id: String) -> void:
+	if id not in WEAPONS:
+		return
+	if not is_node_ready():
+		weapon = id
+		return
+	if action == "down":
+		return
+	if action == "pickup" and _phase_elapsed < _duration * 0.44:
+		_employing = id
+		if is_instance_valid(_visual):
+			_visual.equip(id)
+		return
+	_queued_equipment = id
+	if not is_busy():
+		_start_equipment()
+
+
+func show_pickup() -> void:
+	if active and hp > 0.0:
+		_pickup_queued = true
+		if not is_busy():
+			_start_equipment()
+
+
+func _physics_process(delta: float) -> void:
+	if not active:
+		if action == "down" and is_instance_valid(_visual):
+			_visual.motion(0.0, delta)
+		return
+	var before := global_position
+	var previous_time := _phase_elapsed
+	_phase_elapsed += delta
+	_parry_left = maxf(0.0, _parry_left - delta)
+	_counter_left = maxf(0.0, _counter_left - delta)
+	_combo_left = maxf(0.0, _combo_left - delta)
+	_move_body(delta)
+	if action in ATTACKS:
+		_advance_attack(before, previous_time)
+	elif not _employing.is_empty() and _phase_elapsed >= _duration * 0.44:
+		weapon = _employing
+		_employing = ""
+	if _duration > 0.0 and _phase_elapsed >= _duration and action != "down":
+		_enter_action("guard" if _guard_held else "idle", 0.0)
+	if not is_busy() and (not _queued_equipment.is_empty() or _pickup_queued):
+		_start_equipment()
+	_stamina_delay = maxf(0.0, _stamina_delay - delta)
+	if hp > 0.0 and _stamina_delay <= 0.0 and not _sprinting:
+		var recovery := 13.0 if action == "guard" else 27.0
+		stamina = minf(MAX_STAMINA, stamina + recovery * delta)
+	var travel := global_position - before
+	travel.y = 0.0
+	if is_instance_valid(_visual):
+		_visual.motion(travel.length() / delta, delta, global_basis.inverse() * travel.normalized())
+	if is_on_floor() and not is_busy() and travel.length_squared() > 0.00002:
+		_stride_distance += travel.length()
+		var stride := 1.12 if _sprinting else 0.82
+		if _stride_distance >= stride:
+			_stride_distance -= stride
+			cue.emit("sprint" if _sprinting else "step", global_position)
+	_intent = Vector3.ZERO
+
+
+func _attack_timing(strike: String) -> Vector3:
+	# Windup, contact, recovery. Opposition deliberately shows longer windups.
+	if strike == "counter":
+		return Vector3(0.18, 0.10, 0.23)
+	if role == "heavy":
+		return Vector3(0.62, 0.14, 0.55) if _strike_heavy else Vector3(0.43, 0.12, 0.37)
+	if role == "standard":
+		return Vector3(0.47, 0.13, 0.42) if _strike_heavy else Vector3(0.31, 0.10, 0.28)
+	return Vector3(0.31, 0.13, 0.37) if _strike_heavy else Vector3(0.16, 0.09, 0.22)
+
+
+func _move_body(delta: float) -> void:
+	var desired := _intent
+	_sprinting = action == "idle" and role == "civilian" and desired.length() > 3.7
+	if _sprinting:
+		if stamina <= 5.0:
+			desired = desired.limit_length(3.05)
+			_sprinting = false
+		else:
+			_spend_stamina(9.5 * delta)
+	if action in ATTACKS:
+		# A short forward weight shift is capped by the body collider.
+		var lift_off := _windup * 0.58
+		var step := smoothstep(lift_off, _windup, _phase_elapsed)
+		step *= 1.0 - smoothstep(_windup, _contact_end + 0.06, _phase_elapsed)
+		desired = desired * 0.22 + global_basis.z * step * (2.35 if _strike_heavy else 1.7)
+	elif action == "dodge":
+		var fraction := _phase_elapsed / _duration
+		desired = _dodge_heading * 6.1 * (1.0 - smoothstep(0.15, 0.98, fraction))
+	elif action == "guard" or action == "parry":
+		desired = desired.limit_length(1.55)
+	elif is_busy():
+		desired = Vector3.ZERO
+	var acceleration := 8.5 if not is_on_floor() else (29.0 if action == "dodge" else 20.0)
+	if desired.length_squared() < 0.01:
+		acceleration = 24.0
+	_horizontal_velocity = _horizontal_velocity.move_toward(desired, acceleration * delta)
+	var horizontal := _horizontal_velocity + _impulse
+	_impulse = _impulse.move_toward(Vector3.ZERO, 13.0 * delta)
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
+	if is_on_floor():
+		velocity.y = 0.0
+		_try_step(horizontal * delta)
+	else:
+		velocity.y = maxf(velocity.y - 18.0 * delta, -23.0)
+	move_and_slide()
+	if is_on_wall():
+		# Remove pressure into walls without slowing movement along them.
+		var normal := get_wall_normal()
+		normal.y = 0.0
+		if normal.length_squared() > 0.05:
+			normal = normal.normalized()
+			if _horizontal_velocity.dot(normal) < 0.0:
+				_horizontal_velocity = _horizontal_velocity.slide(normal)
+			if _impulse.dot(normal) < 0.0:
+				_impulse = _impulse.slide(normal)
+
+
+func _try_step(motion: Vector3) -> void:
+	if motion.length_squared() < 0.000025:
+		return
+	var obstacle := KinematicCollision3D.new()
+	if not test_move(global_transform, motion, obstacle) or obstacle.get_normal().y >= cos(floor_max_angle):
+		return
+	var body := obstacle.get_collider() as CollisionObject3D
+	if body == null or (body.collision_layer & WORLD_LAYER) == 0:
+		return
+	var lift := Vector3.UP * STEP_HEIGHT
+	if test_move(global_transform, lift):
+		return
+	var elevated := global_transform.translated(lift)
+	var advance := motion + motion.normalized() * 0.075
+	if test_move(elevated, advance):
+		return
+	var landing := KinematicCollision3D.new()
+	if test_move(elevated.translated(advance), -lift, landing) and landing.get_normal().y >= cos(floor_max_angle):
+		global_position += lift
+
+
+func _advance_attack(before: Vector3, previous_time: float) -> void:
+	attack_progress = clampf(_phase_elapsed / _duration, 0.0, 1.0)
+	if previous_time < _windup and _phase_elapsed >= _windup:
+		cue.emit("swing", global_position + Vector3.UP * 1.1)
+	if _phase_elapsed < _windup:
+		return
+	attack_phase = "active" if _phase_elapsed <= _contact_end else "recovery"
+	if not _strike_resolved and previous_time <= _contact_end:
+		_sweep_attack(before, previous_time)
+
+
+func _sweep_attack(before: Vector3, previous_time: float) -> void:
+	var span := _contact_end - _windup
+	var start := clampf((previous_time - _windup) / span, 0.0, 1.0)
+	var finish := clampf((_phase_elapsed - _windup) / span, 0.0, 1.0)
+	var arc := 0.94 if _strike_heavy else (0.77 if weapon == "baton" else 0.61)
+	var samples := maxi(1, ceili((finish - start) * arc * 2.0 / 0.11))
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.new()
+	query.collision_mask = FIGHTER_MASK
+	query.exclude = [get_rid()]
+	query.hit_from_inside = true
+	var sweep_direction := -1.0 if action == "light2" else 1.0
+	var extent := attack_reach(_strike_heavy) - 0.30
+	for index in range(samples + 1):
+		var fraction := lerpf(start, finish, float(index) / float(samples))
+		var sample_time := lerpf(_windup, _contact_end, fraction)
+		var movement := inverse_lerp(previous_time, _phase_elapsed, sample_time)
+		var root := before.lerp(global_position, clampf(movement, 0.0, 1.0))
+		var heading := global_basis.z.rotated(Vector3.UP, lerpf(-arc, arc, fraction) * sweep_direction)
+		var center := root + Vector3.UP * (capsule_height * 0.62)
+		for height in [0.0, -0.24, 0.23]:
+			query.from = center
+			query.to = center + heading * extent + Vector3.UP * float(height)
+			var contact := space.intersect_ray(query)
+			var victim = contact.get("collider")
+			if victim == null or not victim.has_method("_receive_strike"):
+				continue
+			if (role == "civilian") == (victim.role == "civilian") or not victim.active or victim.hp <= 0.0:
+				continue
+			_strike_resolved = true
+			_resolve_contact(victim, contact["position"])
+			return
+
+
+func _resolve_contact(victim: CharacterBody3D, at: Vector3) -> void:
+	var damage: float = DAMAGE[weapon]
+	if action == "counter":
+		damage *= 1.95
+	elif _strike_heavy:
+		damage *= 1.64
+	elif action == "light2":
+		damage *= 1.15
+	if role != "civilian":
+		damage *= 0.64 if role == "standard" else 0.79
+	var countering := action == "counter"
+	var result: String = victim._receive_strike(self, damage, _strike_heavy, countering)
+	if result == "parry":
+		_take_recoil(victim, 0.52, 1.8)
+	impact.emit(self, victim, result, at)
+	if victim.hp <= 0.0:
+		victim.downed.emit(victim)
+
+
+func _receive_strike(attacker: CharacterBody3D, damage: float, heavy: bool, countering: bool) -> String:
+	if action == "dodge" and _phase_elapsed >= 0.045 and _phase_elapsed <= 0.28:
+		return "dodge"
+	var incoming := attacker.global_position - global_position
+	incoming.y = 0.0
+	var facing := incoming.normalized().dot(global_basis.z) >= 0.27
+	if action == "guard" and facing and not countering and _parry_left > 0.0 and stamina >= 5.0:
+		_spend_stamina(5.0)
+		_parry_left = 0.0
+		_counter_left = 0.66
+		_enter_action("parry", 0.21)
+		return "parry"
+	var kind := "counter" if countering else "hit"
+	if action == "guard" and facing:
+		var guard_cost := 25.0 if heavy else 12.0
+		_parry_left = 0.0
+		if stamina >= guard_cost:
+			_spend_stamina(guard_cost)
+			_impulse = -incoming.normalized() * (1.5 if heavy else 0.65)
+			if is_instance_valid(_visual):
+				_visual.perform("guard", 0.23, Vector3.ZERO)
+			return "block"
+		_spend_stamina(stamina)
+		kind = "guard_break"
+		damage *= 0.72
+	hp = maxf(0.0, hp - damage)
+	var reaction_time := 0.37 if heavy else 0.24
+	if kind == "guard_break":
+		reaction_time = 0.62
+	_take_recoil(attacker, reaction_time, 2.55 if heavy else 1.42)
+	return kind
+
+
+func _take_recoil(from: CharacterBody3D, seconds: float, force: float) -> void:
+	var direction := global_position - from.global_position
+	direction.y = 0.0
+	_impulse = direction.normalized() * force
+	_counter_left = 0.0
+	_parry_left = 0.0
+	var interrupted_equip := not _employing.is_empty()
+	if interrupted_equip:
+		_queued_equipment = _employing
+		_employing = ""
+	if hp <= 0.0:
+		collision_layer = 0
+		collision_mask = WORLD_LAYER
+		_enter_action("down", 0.76, global_basis.inverse() * direction.normalized())
+		cue.emit("down", global_position)
+	else:
+		_enter_action("hit", seconds, global_basis.inverse() * direction.normalized())
+	if interrupted_equip and is_instance_valid(_visual):
+		_visual.equip(weapon)
+
+
+func _spend_stamina(amount: float) -> void:
+	stamina = maxf(0.0, stamina - amount)
+	_stamina_delay = 0.48
+
+
+func _start_equipment() -> void:
+	if _queued_equipment == weapon and not _pickup_queued:
+		_queued_equipment = ""
+		return
+	var next := "pickup" if _pickup_queued else "equip"
+	_pickup_queued = false
+	_employing = _queued_equipment
+	_queued_equipment = ""
+	_parry_left = 0.0
+	_enter_action(next, 0.63 if next == "pickup" else 0.43)
+	if is_instance_valid(_visual) and not _employing.is_empty():
+		_visual.equip(_employing)
+	cue.emit(next, global_position)
+
+
+func _enter_action(next: String, duration: float, direction := Vector3.ZERO) -> void:
+	action = next
+	_phase_elapsed = 0.0
+	_duration = duration
+	if next not in ATTACKS:
+		attack_phase = ""
+		attack_progress = 0.0
+	if is_instance_valid(_visual):
+		_visual.perform(next, duration, direction)

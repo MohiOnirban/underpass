@@ -5,9 +5,11 @@ All game resources load offline. The art pass combines original work with redist
 | Visible work | Source and adaptations |
 | --- | --- |
 | Mara, Ivo, the intruder and the figure | MakeHuman human anatomy, skins, hair and garments, CharacterCreator rigged exports, and game-specific character assemblies, facial expressions, poses and clips. [Character licenses](actors/art/LICENSES.md) |
+| Civilian, standard fighter and heavy fighter | Three fitted MakeHuman-derived skinned outfits, 33 original motions per role, sling bag and shared melee equipment. [Combat cast provenance](actors/combat_art/LICENSES.md) |
+| Passage combat foley | 85 original offline WAVs, including room beds, movement, distinct hand, knife and baton contacts, the evacuation gate and the last ferry. [Source and reproducible audio recipe](ui/combat_foley/LICENSES.md) |
 | First-person equipment | Innerscene anatomical hand based on MakeHuman, cropped MakeHuman skin and original posed arms, sleeves, flashlight, fictional sidearm and animations. [Equipment licenses](gameplay/art/LICENSES.md) |
 | Shelter, station surfaces and props | Poly Haven scanned and authored materials and objects, and The Metropolitan Museum of Art’s Open Access wool carpet photograph (30.95.149), with original level architecture, board, wear patterns, furnishing assemblies and lighting. [Environment licenses](world/environment_art/ASSETS.md) |
 | Exterior | CC0 Poly Haven industrial sky, barrier, portable searchlight and modular apartments. Original depot shell, cables, smoke, ferry illustration and transit diagram. [Street credits](core/street_art/CREDITS.md) |
 | Narrative, mechanics and sound | Original story, documents, gameplay, menus, scoring, physical recreation and synthesized music and sound cues. |
 | Engine | Godot 4.7.2, MIT. The in-game credits reproduce the engine license and third-party notices, including bundled font notices. |
-| Artistic direction | Six concepts and accompanying guide supplied by the project owner. Kept as development references under art_direction/ and excluded from game exports. |
+| Artistic direction | Six story concepts, ten combat concepts and accompanying guides supplied by the project owner. Kept as development references under art_direction/ and excluded from game exports. |

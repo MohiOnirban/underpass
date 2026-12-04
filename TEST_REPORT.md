@@ -1,5 +1,22 @@
 # UNDERPASS release-candidate testing
 
+## Combat crossing · input and physics verification
+
+The independent driver loads the project's configured main scene. It uses the title and retry interfaces, physical key events, left/right mouse inputs and relative camera motion. It reads the production simulation to choose directions and log contacts. It never places fighters, sets inventory, applies damage or unlocks the exit. The source and exported-PCK runners each create a new temporary directory for their profiles and logs.
+
+**Reproduce the full suite** with `sh tests/combat_routes.sh`. For exported resources use `sh tests/combat_routes.sh /path/to/UNDERPASS.app`. The alternate wall route uses 30 fixed process frames/s, the central and defeat routes use 60, and the game retains its 60 Hz physics tick in all three. Fixed-rate replay tests simulation consistency. Hardware performance is measured separately.
+
+**Capture a playthrough** by setting `UNDERPASS_COMBAT_CAPTURE_DIR` to a fresh output directory. The driver writes simulation times and process-frame numbers to `events.tsv`. With a graphical renderer, it also saves the next drawn viewport at each marked event. Godot's movie writer can capture continuous video and game audio in the same run. Replace `encounter` with `crossing` for the whole route.
+
+```sh
+qa_dir=$(mktemp -d)
+UNDERPASS_DATA_DIR="$qa_dir/profile" UNDERPASS_COMBAT_CAPTURE_DIR="$qa_dir/frames" \
+  /Applications/Godot.app/Contents/MacOS/Godot --path . --fixed-fps 30 \
+  --write-movie "$qa_dir/first-encounter.avi" res://tests/combat_route.tscn -- encounter
+```
+
+At 07:31 CST on 2026-12-05, two offline Godot 4.7.2 headless runs passed against the integrated first encounter with all three imported character rigs. A standard enemy descended the north stairs. The first route guarded an incoming strike at 13.50 game seconds, parried at 15.25, landed an unarmed counter at 15.47 and finished the opponent with a heavy attack at 16.12. E acquired the dropped knife at 17.58, 1 put it away and 2 drew it again. The follow-camera ray was clear in all 188 sampled positions. The second run took seven unblocked hits, reached defeat and restarted through the focused Try Again button. Both processes exited 0 with clean engine logs.
+
 ## 1.1.0-rc1 — Passage 14 art, gameplay and asset checks
 
 On 2026-12-05 at 00:03:19 CST (Asia/Shanghai), an isolated copy of the 1.1.0-rc1 release source passed **1,251 assertions** using Godot 4.7.2.stable.official.ed1daf0bf on macOS. The editor import, main scene launch and six test processes completed with zero engine or script errors. The runner used isolated game profiles and a copy of the original RC1 chapter-seven checkpoint. Its SHA-256 matched the RC2 compatibility record below. The test logs were written to `underpass-qa.fwRpZ5`. SHA-256 comparison covered all 264 files in the runtime and test directories and the project settings. Every file matched the release checkout. Reproduce with `sh tests/run.sh /path/to/rc1-qa-profile/chapter.cfg`.

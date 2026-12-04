@@ -4,3 +4,5 @@ Read ARCHITECTURE.md before changing subsystem boundaries. The lead owns the pro
 
 ## Persistent memory
 Read process/HANDOFF.md, process/PLAN.md, process/PROGRESS.md and process/DECISIONS.md on entry. The lead owns these shared files during parallel work; specialists report real tests, issues, and next steps to the lead for inclusion. Update them at meaningful implementation checkpoints and before ending a session. Use dated entries with local time and zone (Asia/Shanghai); keep the handoff short and self-contained. Record reproducible QA details in TEST_REPORT.md and link them instead of copying them. Commit and push memory updates alongside implementation to the user's UNDERPASS repository. Never commit user saves, temporary tools or vendor export templates.
+
+The default scene is the combat crossing. For combat work also read art_direction/combat/README.md and QUALITY_GATE.md there. Use the real input routes in tests/combat_routes.sh, plus gameplay captures and performance evidence. The first-person story edition remains in core/main.tscn and at its published Git tags.
