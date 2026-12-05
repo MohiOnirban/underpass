@@ -21,6 +21,7 @@ var _command_left := 0.0
 var _pending_pickup := false
 var _pending_weapon := ""
 var _camera_snap := true
+var _framing_delay := 0.0
 
 
 func _ready() -> void:
@@ -82,8 +83,26 @@ func _physics_process(delta: float) -> void:
 	if _controlled and active and hp > 0.0:
 		_control(delta)
 	super._physics_process(delta)
+	_framing_delay -= delta
+	if _framing_delay <= 0.0:
+		_framing_delay = 0.10
+		camera.combat_framing = _combat_framing()
 	camera.follow(global_position, yaw, _pitch, delta, _camera_snap)
 	_camera_snap = false
+
+
+func _combat_framing() -> float:
+	if not active or hp <= 0.0: return 0.0
+	var strength := 0.0
+	var forward := Vector3.FORWARD.rotated(Vector3.UP,yaw + camera.orbit_adjustment)
+	for rival in get_tree().get_nodes_in_group("combat_enemy"):
+		if rival.hp <= 0: continue
+		var offset: Vector3 = rival.global_position-global_position
+		var distance := offset.length()
+		if distance < 4.8 and absf(offset.y) < 0.95:
+			var angle := forward.dot(offset.normalized())
+			strength = maxf(strength,(1.0-smoothstep(2.2,4.8,distance))*smoothstep(0.16,0.72,angle))
+	return strength
 
 
 func _control(delta: float) -> void:

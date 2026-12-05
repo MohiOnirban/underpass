@@ -1,4 +1,7 @@
 # Passage 14 art direction
+
+The default combat game follows the [combat reference pack](combat/README.md) and [combat quality gate](combat/QUALITY_GATE.md). The original shelter direction below applies to the story edition. Both use the same licensed Passage 14 architecture and surfaces.
+
 The six supplied concept images and their guide are preserved byte-for-byte in visual_references/. Use 01 for the shelter's human proportions, warm lantern island, dark depth, surface wear and close, personal scale. The other views guide the entrance, investigation, incursion and escape. The supplementary stills in chat inform workbench clutter and the first-person light. Reference art stays outside the game resource pack.
 
 ## Ownership and contract

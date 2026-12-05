@@ -14,3 +14,6 @@
 
 ## 2026-12-05 07:37 CST (Asia/Shanghai)
 The crossing uses five groups. Opponents share an attack reservation and approach on foot. A private combat settings file leaves story chapter progress intact. Melee props use the same meshes in the hand, on the belt and on the floor. A uniform light-only strategy was too effective in the first full run, so later fighters receive distinct defensive responses; the opening knife opponent stays approachable.
+
+## 2026-12-05 07:53 CST (Asia/Shanghai)
+Use the physical ferry arrival to decide when boarding opens. Limit the number of active fighters during the approach. A skilled player can defend, evade or signal from the exposed north call point; the exit remains available with opponents alive. Keep the clinical first encounter unchanged for comparable checks. Retain actual stereo gameplay recording, full-body captures and timings as separate forms of evidence.

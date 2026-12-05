@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal downed(fighter: CharacterBody3D)
 signal impact(attacker: CharacterBody3D, victim: CharacterBody3D, kind: String, at: Vector3)
 signal cue(kind: String, at: Vector3)
+signal equipped(id: String)
 
 const WORLD_LAYER := 1
 const PLAYER_LAYER := 4
@@ -59,6 +60,8 @@ var _stride_distance := 0.0
 var _queued_equipment := ""
 var _employing := ""
 var _pickup_queued := false
+var pickup_point := Vector3.INF
+var seasoned := false
 
 
 func _ready() -> void:
@@ -69,6 +72,8 @@ func _ready() -> void:
 		max_hp = 86.0
 	elif role == "standard":
 		max_hp = 46.0
+	if seasoned:
+		max_hp = 129.0 if role == "heavy" else 72.0
 	hp = max_hp
 	collision_layer = PLAYER_LAYER if role == "civilian" else ENEMY_LAYER
 	collision_mask = FIGHTER_MASK
@@ -190,17 +195,29 @@ func set_weapon(id: String) -> void:
 		_start_equipment()
 
 
-func show_pickup() -> void:
+func handling_weapon() -> String:
+	return _employing if not _employing.is_empty() else weapon
+
+
+func show_pickup(id: String = "", at := Vector3.INF) -> void:
 	if active and hp > 0.0:
 		_pickup_queued = true
+		if id in WEAPONS:
+			_queued_equipment = id
+		pickup_point = at
 		if not is_busy():
 			_start_equipment()
 
 
 func _physics_process(delta: float) -> void:
 	if not active:
-		if action == "down" and is_instance_valid(_visual):
+		if action == "down" and is_instance_valid(_visual) and _phase_elapsed < 1.24:
+			_phase_elapsed += delta
 			_visual.motion(0.0, delta)
+		return
+	if action == "down" and _phase_elapsed > 1.24 and is_on_floor():
+		# The landed body retains its final skinned pose and world transform.
+		set_physics_process(false)
 		return
 	var before := global_position
 	var previous_time := _phase_elapsed
@@ -214,6 +231,7 @@ func _physics_process(delta: float) -> void:
 	elif not _employing.is_empty() and _phase_elapsed >= _duration * 0.44:
 		weapon = _employing
 		_employing = ""
+		equipped.emit(weapon)
 	if _duration > 0.0 and _phase_elapsed >= _duration and action != "down":
 		_enter_action("guard" if _guard_held else "idle", 0.0)
 	if not is_busy() and (not _queued_equipment.is_empty() or _pickup_queued):
@@ -261,6 +279,10 @@ func _move_body(delta: float) -> void:
 		var step := smoothstep(lift_off, _windup, _phase_elapsed)
 		step *= 1.0 - smoothstep(_windup, _contact_end + 0.06, _phase_elapsed)
 		desired = desired * 0.22 + global_basis.z * step * (2.35 if _strike_heavy else 1.7)
+	elif action == "pickup" and pickup_point.is_finite():
+		var toward := pickup_point - global_position
+		toward.y = 0.0
+		desired = toward.normalized() * clampf((toward.length() - 0.41) * 3.2, 0, 1.4)
 	elif action == "dodge":
 		var fraction := _phase_elapsed / _duration
 		desired = _dodge_heading * 6.1 * (1.0 - smoothstep(0.15, 0.98, fraction))
@@ -391,6 +413,15 @@ func _receive_strike(attacker: CharacterBody3D, damage: float, heavy: bool, coun
 		_counter_left = 0.66
 		_enter_action("parry", 0.21)
 		return "parry"
+	# A planted veteran's shoulder absorbs a frontal jab during the committed part
+	# of a heavy swing. A flank, heavy blow or timed counter still interrupts it.
+	if seasoned and role == "heavy" and action == "heavy" and facing and not heavy and _phase_elapsed > 0.14 and _phase_elapsed < _contact_end:
+		var absorbed := damage * 0.37
+		if hp > absorbed:
+			hp -= absorbed
+			return "brace"
+	if seasoned and role == "heavy" and facing and not heavy:
+		damage *= 0.76
 	var kind := "counter" if countering else "hit"
 	if action == "guard" and facing:
 		var guard_cost := 25.0 if heavy else 12.0
@@ -420,7 +451,7 @@ func _take_recoil(from: CharacterBody3D, seconds: float, force: float) -> void:
 	_parry_left = 0.0
 	var interrupted_equip := not _employing.is_empty()
 	if interrupted_equip:
-		_queued_equipment = _employing
+		_queued_equipment = "" if action == "pickup" and pickup_point.is_finite() else _employing
 		_employing = ""
 	if hp <= 0.0:
 		collision_layer = 0

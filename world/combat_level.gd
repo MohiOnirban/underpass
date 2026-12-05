@@ -33,6 +33,7 @@ func _ready() -> void:
 		unused_room.free()
 	_build_materials()
 	_dressing.finishes(self)
+	_surfaces.screed.set_shader_parameter("strip_marks",PackedVector3Array(STRIPS))
 	_build_environment()
 	_build_passage()
 	_build_access(1)
@@ -59,7 +60,40 @@ func _service_hatch() -> void:
 	pass
 
 func _north_gate() -> void:
+	var panel := Vector3(-3.8,4.30,-29.70)
+	_box(_region,panel - Vector3(0,0.65,0.04),Vector3(0.095,1.31,0.10),"iron")
+	_box(_region,panel,Vector3(0.29,0.34,0.13),"iron")
+	_box(_region,panel + Vector3(0,0.103,0.073),Vector3(0.25,0.095,0.019),"cream")
+	_label(_region,"FERRY CALL",panel + Vector3(0,0.102,0.088),0.046,0,Color("3a3834"))
+	var ring := _cylinder(_region,panel + Vector3(0,-0.05,0.074),0.052,0.052,0.042,"paint")
+	ring.rotation.x = PI / 2.0
+	var button := _cylinder(_region,panel + Vector3(0,-0.05,0.097),0.028,0.028,0.021,"warm")
+	button.rotation.x = PI / 2.0
+
+func _wayfinding_stencil() -> void:
 	pass
+
+func _build_surface(direction: int) -> void:
+	if direction > 0:
+		super._build_surface(direction)
+		return
+	# The street ends at the quay lip. The ramp and remaining frontage belong to the ferry berth.
+	_box(_region,Vector3(0,2.75,-31.64),Vector3(18.0,0.50,9.28),"asphalt",true)
+	_box(_region,Vector3(0,3.035,-29.54),Vector3(10.13,0.071,5.0),"screed")
+	for side in [-1,1]:
+		var x: float = side * 7.2
+		_box(_region,Vector3(x,3.03,-22.47),Vector3(4.03,0.26,9.15),"concrete",true)
+		_box(_region,Vector3(side * 9.25,3.89,-27.34),Vector3(0.46,1.78,18.25),"concrete",true)
+		_box(_region,Vector3(x,3.21,-32.05),Vector3(3.84,0.37,0.34),"concrete",true)
+		_box(_region,Vector3(side * 4.69,3.56,-29.65),Vector3(0.35,1.06,4.82),"iron",true)
+		for index in range(1,5):
+			var far_x: float = side * (11.0 + index * 3.72)
+			var height := _random.randf_range(5.2,14.0)
+			var far_z := -(16.8 + float(index % 3) * 5.3)
+			_facade(Vector3(far_x,3.0 + height / 2.0,far_z),Vector3(3.45,height,5.65),-side)
+		_build_street_lamp(Vector3(side * 6.5,3.12,-29.2),-side)
+	for x in [-3.35,-2.33,-1.31,-0.29,0.73,1.75,2.77,3.79]:
+		_box(_region,Vector3(x,3.008,-33.95),Vector3(0.48,0.014,1.68),"cream")
 
 func _build_environment() -> void:
 	super._build_environment()
@@ -85,23 +119,23 @@ func _build_environment() -> void:
 	_sky.sky_rotation.y = 1.15
 	_sky.sky = sky
 	_sky.background_mode = Environment.BG_SKY
-	_sky.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_sky.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_sky.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_sky.tonemap_exposure = 1.11
 	_sky.glow_intensity = 0.27
 	_sky.glow_bloom = 0.014
 	_sky.glow_hdr_threshold = 1.85
-	_sky.ssao_radius = 0.43
-	_sky.ssao_intensity = 1.64
+	_sky.ssao_radius = 0.38
+	_sky.ssao_intensity = 1.92
 	_sky.ssao_light_affect = 0.33
 	if RenderingServer.get_current_rendering_method() in ["mobile", "forward_plus"]:
 		for z in [-8.9,8.9]:
 			var room := ReflectionProbe.new()
-			room.position = Vector3(0,1.69,z)
-			room.size = Vector3(9.77,3.65,18.3)
+			room.position = Vector3(0,1.48,z)
+			room.size = Vector3(10.22,4.16,19.0)
 			room.box_projection = true
 			room.interior = true
-			room.intensity = 0.61
+			room.intensity = 0.57
 			room.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 			room.max_distance = 21.0
 			add_child(room)
@@ -113,6 +147,9 @@ func _update_crossing_quality() -> void:
 	_sky.glow_enabled = high
 	for light in _lights_with_shadows:
 		light.shadow_enabled = high
+
+func finish_streetscape(streetscape: Node3D) -> void:
+	_dressing.grade_streetscape(streetscape)
 
 func _build_public_services() -> void:
 	_passage_art._rng.seed = 29148

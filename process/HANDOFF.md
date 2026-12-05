@@ -1,10 +1,9 @@
 # UNDERPASS handoff
-Updated 2026-12-05 07:37 CST (Asia/Shanghai).
 
-**Active milestone** · Turn the default game into the third-person combat crossing. See the Combat edition section of ARCHITECTURE.md, the current checklist in PLAN.md and art_direction/combat/QUALITY_GATE.md. First deliver and inspect one encounter. The previous release remains available during development.
+Updated 2026-12-05 08:09 CST (Asia/Shanghai).
 
-**Current playable source** · Godot 4.7.2 now starts core/combat.tscn. Select Enter the crossing. Both staircases and all five groups are integrated, including physical equipment drops and an opening north ferry gate. A focused input route, defeat/retry and one complete central route passed. The first expert run took 85.25 s. Balance, environment lighting, and the weapon grips are being revised. Next run source and packaged tests, capture gameplay with sound, measure 1080p profiles, then publish the Mac build and evidence.
+The default game is the third-person combat crossing. The signed Mac 2.0.0 RC1 candidate is in build/combat-rc1/UNDERPASS.app. Its ZIP is build/UNDERPASS-macOS-2.0.0-rc1.zip, 237,029,035 bytes, SHA-256 5d4d713b3159d08bd553f0411df330144f48f38309eb7fbd3dedd08cfe8c942e. Choose Enter the crossing, defend or evade until the ferry berths, then take the north gangway. The original story remains available at [v1.1.0-rc1](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1).
 
-**Reproduce** · Use an isolated UNDERPASS_DATA_DIR for all tests. Run sh tests/combat_routes.sh from the repository. art_direction/combat/QUALITY_GATE.md is the acceptance checklist. The evidence and known limitations belong in TEST_REPORT.md. No combat release has been published yet.
+Six input routes passed in source and the first packaged candidate. Three escapes took 3:02–3:14. A captured full 1280×720 run included game sound. The final build adds a short audio drain on Quit, verified from the keyboard. Its PCK SHA-256 is 3283711aec094ee2170b9ae3ff6e0cf0951f3f05b84c9e2a229b930b794b2fca. Final packaged tests, timings, recording and upload are underway.
 
-**Prior release** · The original seven-chapter game is available at [v1.1.0-rc1](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1) and locally in build/art-rc1/UNDERPASS.app. Its scenes and save schema are preserved.
+Reproduce using sh tests/combat_routes.sh build/combat-rc1/UNDERPASS.app, sh tools/combat_benchmark.sh build/combat-rc1/UNDERPASS.app, and sh tools/record_combat.sh build/combat-rc1/UNDERPASS.app crossing OUTPUT. All isolate user storage. See [test report](../TEST_REPORT.md), [performance evidence](../evidence/combat/performance.md) and [acceptance criteria](../art_direction/combat/QUALITY_GATE.md). Pending human observations include feel, first-time control discovery and extended thermal performance. Native Metal reports a bounded texture warning at shutdown.

@@ -19,7 +19,6 @@ func _ready() -> void:
 	collision.shape = shape
 	add_child(collision)
 	var model: Node3D = preload("res://actors/combat_visual.gd").weapon_mesh(kind)
-	model.rotation.x = PI * 0.5
 	var bounds := AABB()
 	var first := true
 	for child in model.find_children("*","MeshInstance3D",true,false):

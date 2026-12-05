@@ -2,9 +2,9 @@
 
 ## Combat crossing · input and physics verification
 
-The independent driver loads the project's configured main scene. It uses the title and retry interfaces, physical key events, left/right mouse inputs and relative camera motion. It reads the production simulation to choose directions and log contacts. It never places fighters, sets inventory, applies damage or unlocks the exit. The source and exported-PCK runners each create a new temporary directory for their profiles and logs.
+The independent driver loads the project's configured main scene. It uses the title and retry interfaces, physical key events, left/right mouse inputs and relative camera motion. It reads the production simulation to choose directions and log contacts. Fighter positions, damage, equipment transfers and exit access all come from the shipping gameplay code. The source and exported-PCK runners each create a new temporary directory for their profiles and logs.
 
-**Reproduce the full suite** with `sh tests/combat_routes.sh`. For exported resources use `sh tests/combat_routes.sh /path/to/UNDERPASS.app`. The alternate wall route uses 30 fixed process frames/s, the central and defeat routes use 60, and the game retains its 60 Hz physics tick in all three. Fixed-rate replay tests simulation consistency. Hardware performance is measured separately.
+**Reproduce the full suite** with `sh tests/combat_routes.sh`. For exported resources use `sh tests/combat_routes.sh /path/to/UNDERPASS.app`. The alternate wall route uses 30 fixed process frames/s, the other suite routes use 60, and the game retains its 60 Hz physics tick in all three. Fixed-rate replay tests simulation consistency. Hardware performance is measured separately.
 
 **Capture a playthrough** by setting `UNDERPASS_COMBAT_CAPTURE_DIR` to a fresh output directory. The driver writes simulation times and process-frame numbers to `events.tsv`. With a graphical renderer, it also saves the next drawn viewport at each marked event. Godot's movie writer can capture continuous video and game audio in the same run. Replace `encounter` with `crossing` for the whole route.
 
@@ -15,7 +15,54 @@ UNDERPASS_DATA_DIR="$qa_dir/profile" UNDERPASS_COMBAT_CAPTURE_DIR="$qa_dir/frame
   --write-movie "$qa_dir/first-encounter.avi" res://tests/combat_route.tscn -- encounter
 ```
 
+### Scheduled ferry and sustained opposition
+
+At 07:59 CST (Asia/Shanghai) on 2026-12-05, all six isolated Godot 4.7.2 source processes passed, with 981 assertions and clean engine logs in `underpass-combat.sd9KvG`. Three different input paths reached the ferry with opponents still active. Each triggered the physical boarding gate after 172 seconds of passage action and then walked across the lowered gangway. A downward physics ray at the ending identified the ferry's own supporting collider. Final player positions were within 0.02 m of the centerline, past z = −36.5 m.
+
+| Escape route | Checks | Gate opened | Boarded | Health | Admitted / down / still live |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Central combat, then withdrawal | 365 | 175.40 s | 194.45 s | 30.0 | 19 / 16 / 3 |
+| Wall and stair combat | 455 | 175.98 s | 186.58 s | 1.8 | 22 / 21 / 1 |
+| Unarmed movement and sprint | 33 | 175.40 s | 181.80 s | 39.4 | 3 / 0 / 3 |
+
+The first two routes acquired the knife and baton. The central player fought through the scheduled groups, then withdrew from reserve opposition at 134.10 s, dodged pursuit and crossed from the far end when the ferry berthed. The wall route kept fighting until boarding. All 19 and 22 admitted enemies respectively descended their approach, and 16 and 17 reached the tunnel floor. The remainder were intercepted on the approaches. The unarmed civilian completed five laps, steered around pursuers, took three hits and boarded using only movement, mouse look and sprint. That survival route saw three live opponents descend to the passage floor and used no attack, guard, dodge or pickup input.
+
+All three routes sampled a clear follow-camera line throughout traversal and escape. The sample counts were 1,944, 1,865 and 1,818. The largest per-tick displacement over those routes was 0.107 m. Full-boom samples kept both head and feet in the camera frustum. The wall route included a real wall collision, a camera compression/recovery cycle, a strike guarded beside the wall, a collision with solid furniture and successful strikes on the stair slope.
+
+**Other controls.** The defeat/settings/retry route passed 68 checks, including keyboard focus, a game pause, active viewport render scale and engine frame limit, then a new unarmed run after seven incoming hits. The interrupted-pickup route passed 39 checks. A hit during the reaching motion left the knife visible and available for a subsequent E press. The separate north-landing call route passed 21 checks. E moved the scheduled berth forward by exactly 16 seconds, and a second press preserved that schedule. The three complete escapes in the table used the normal berth time. These deterministic input replays establish observed game durations and outcomes. Human first-play pace and difficulty remain unmeasured.
+
+### Final camera and embedded Mac release
+
+At 08:03 CST (Asia/Shanghai) on 2026-12-05, all six routes completed against the PCK embedded in `build/combat-rc1/UNDERPASS.app`. A separate Godot 4.7.2 process loaded each route from a temporary directory and used its own temporary profile. All 981 checks passed with clean engine logs in `underpass-combat.bkhAfO`. The tested PCK contained 190,509,096 bytes and had SHA-256 `363d9360d25788480dde8e32f3eb7822d3b084a700c1e66be37a7ac0434de59b`.
+
+The packaged central route boarded at 194.45 seconds with three active enemies. The packaged wall route boarded at 186.60 seconds with one active enemy, and the movement-only route boarded at 181.80 seconds with all three active. Each escape ended over the ferry's own gangway collider. The settings and defeat run, interrupted pickup and one-time call panel also passed. Separate source runs with the final camera passed the wall route and the central crossing. Repeating the central route at 30 fixed process frames/s for the film reproduced its 60-process-frame result of 194.45 seconds and 30.0 health at the ferry.
+
+### Movie-writer audio cleanup
+
+The first 30 FPS encounter movie completed all 21 requested PNGs. The last PNG finished 13 movie frames before shutdown. The engine reported 16 retained objects and five resources. The full packaged movie also reached the ending before reporting nine retained objects and two resources. The title-only native shutdown reported only the separately documented reflection-probe texture warning.
+
+At 08:06 CST, a 320 × 180 native Metal reproduction used just a camera and the game's audio node, playing arrival, ferry and equip cues over the ambient loops. Immediate movie-writer shutdown reproduced the retention with eleven objects. Verbose output named five `AudioStreamWAV` objects and six `AudioStreamPlaybackWAV` objects, including `equip_knife_1.wav`, `arrival_2.wav` and `ferry_1.wav`. Repeating that scene after calling `stop_audio()` and advancing 23 physics ticks before quit exited cleanly. The tiny scene had no gameplay driver, screenshot coroutine or reflection probe. The QA driver now stops audio after its final audible section and advances 24 physics ticks before closing a graphical run. The release also handles the Quit button and window-close request by stopping the sound pool and allowing 0.45 s for the mixer to drain. A 960 × 540 native graphical movie exercised the keyboard Quit path with audio active. Its verbose shutdown log recorded the seven known reflection textures and released the audio streams and playback objects.
+
+### Representative first encounter
+
 At 07:31 CST on 2026-12-05, two offline Godot 4.7.2 headless runs passed against the integrated first encounter with all three imported character rigs. A standard enemy descended the north stairs. The first route guarded an incoming strike at 13.50 game seconds, parried at 15.25, landed an unarmed counter at 15.47 and finished the opponent with a heavy attack at 16.12. E acquired the dropped knife at 17.58, 1 put it away and 2 drew it again. The follow-camera ray was clear in all 188 sampled positions. The second run took seven unblocked hits, reached defeat and restarted through the focused Try Again button. Both processes exited 0 with clean engine logs.
+
+### Five-wave crossing before the scheduled ferry berth
+
+At 07:43 CST (Asia/Shanghai) on 2026-12-05, four independent Godot 4.7.2 source runs completed with 639 passing assertions and clean engine logs. Their isolated evidence directory was `underpass-combat.zJKJx5`. The figures below use elapsed game time.
+
+| Route | Checks | Result |
+| --- | ---: | --- |
+| Central crossing at 60 process frames/s | 265 | Escaped in 105.93 s with 94.1 health. Acquired the knife at 17.58 s and baton at 31.03 s. |
+| Wall and stairs at 30 process frames/s | 275 | Escaped in 109.75 s. Acquired the knife at 22.17 s and baton at 34.47 s. Took a hit beside the east wall and another in the later encounters. Between-wave recovery restored health to 100. |
+| Defeat, settings and retry | 60 | Escape froze movement, time and damage for 65 ticks. Keyboard navigation opened Controls and Settings, changed lighting and the actual viewport render scale, then restored both. Seven enemy hits led to defeat at 26.28 s. Try Again created a new unarmed civilian with full health at the south landing. |
+| Interrupted pickup | 39 | An enemy struck at 26.15 s while the civilian was reaching. The knife stayed on the floor, visible and available. A second E press transferred exactly one knife and removed the floor copy. |
+
+Both escape runs used a real title-menu mouse click, cleared all five waves and saw all twelve opponents descend from their entrance. Fighters engaged on the stairs and tunnel floor, following arrivals from both directions. The camera's pivot-to-lens ray was clear at all 1,059 central samples and 1,097 wall samples. In clear-boom samples, both head and feet projected inside the camera frustum. The largest per-tick fighter displacement was 0.081 m. The wall route sprinted into the east wall, struck a solid piece of furniture, recovered camera distance and guarded an incoming strike near the wall. Each opponent's committed attack was exclusive. The driver repeated E after each acquisition and checked that hands, belt and held model agreed with the selected slot.
+
+The central route read later windups, moved sideways nine times during recovery and combined light, heavy and counter inputs. In waves 2–5 it took three hits, parried twelve strikes, landed eleven counters and evaded three strikes within their contact windows. Opponents blocked ten strikes, dodged two, and a heavy stayed in its attack after absorbing a frontal light strike. The wall route produced thirteen later parries, twelve counters and four contact-window dodges. Camera and timing checks cover these two paths. Combat enjoyment, first-time input discovery and replay value require human playtesting.
+
+The optional `pressure` route repeats the opening, then closes distance and uses light strikes. Under the earlier tuning, this input strategy cleared twelve opponents and reached the ferry at 85.25 s without damage. Repeated against the revised game, it fell to the second wave at 28.52 s with two opponents down. Later enemies blocked four strikes and a heavy absorbed one. The route printed 84 passing physics and input checks with a defeat outcome. Reproduce with an isolated `UNDERPASS_DATA_DIR`, `--headless --fixed-fps 60 res://tests/combat_route.tscn -- pressure`.
 
 ## 1.1.0-rc1 — Passage 14 art, gameplay and asset checks
 

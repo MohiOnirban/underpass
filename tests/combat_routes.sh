@@ -17,10 +17,10 @@ if [ "$#" -eq 1 ]; then
 else
     set -- --path "$project"
 fi
-for route in crossing wall retry; do
+for route in crossing wall survival retry interrupted-pickup ferry-call; do
     fps=60
     if [ "$route" = wall ]; then fps=30; fi
-    UNDERPASS_DATA_DIR="$work/$route-profile" "$engine" --headless --fixed-fps "$fps" --quit-after 12000 \
+    UNDERPASS_DATA_DIR="$work/$route-profile" "$engine" --headless --fixed-fps "$fps" --quit-after 30000 \
         --log-file "$work/$route.log" "$@" "$scene" -- "$route"
     if grep -E 'SCRIPT ERROR|^ERROR:' "$work/$route.log"; then exit 1; fi
     grep -F "PASS $route " "$work/$route.log"

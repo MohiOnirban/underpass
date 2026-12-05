@@ -20,11 +20,21 @@ var _action := "idle"
 var _age := 0.0
 var _duration := 0.0
 var _playing := ""
+var _wardrobe: Array[MeshInstance3D] = []
 
 
 func setup(role: String) -> void:
 	_model = MODELS.get(role, MODELS.civilian).instantiate() as Node3D
 	add_child(_model)
+	for piece: MeshInstance3D in _model.find_children("*","MeshInstance3D",true,false):
+		# At a distance a belt clip occupies less than a pixel, but each shadowed
+		# light would otherwise submit a draw. Retain the clothing/body silhouette.
+		var detail := String(piece.name).to_lower()
+		if detail.contains("zipper") or detail.contains("clip") or detail in ["eyebrows","eyelashes"]:
+			piece.visibility_range_end = 6.5
+			piece.visibility_range_end_margin = 0.75
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if role != "civilian": _wardrobe.append(piece)
 	_player = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var rig := _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
@@ -85,6 +95,12 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 		_action = "idle"
 		return
 	_action = action
+	if action == "down":
+		for piece in _wardrobe:
+			piece.lod_bias = 0.38
+			var part := String(piece.name).to_lower()
+			if part != "base" and not part.begins_with("cloth"):
+				piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_age = 0.0
 	_duration = maxf(0.0, duration)
 	var clip := action

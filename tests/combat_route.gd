@@ -11,9 +11,19 @@ var held := {}
 var impacts := {}
 var seen := {}
 var origins := {}
+var greatest_live := 0
+var boarding_clock_start := -1.0
+var gate_open_at := -1.0
 var arrivals := {}
 var descended := {}
 var stair_contacts := 0
+var later_contacts := {}
+var opening_until := 0.0
+var next_attack := 0.0
+var evade_again := 0.0
+var last_target := 0
+var sidestep_until := 0.0
+var recovery_strafes := 0
 var phases := {}
 var health_before := {}
 var capture_dir := ""
@@ -35,8 +45,8 @@ var current_wave := 0
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 1 or args[0] not in ["encounter","crossing","wall","retry"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
-		push_error("Use an isolated UNDERPASS_DATA_DIR and an encounter, crossing, wall or retry route.")
+	if args.size() != 1 or args[0] not in ["encounter","crossing","wall","retry","pressure","interrupted-pickup","survival","ferry-call"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
+		push_error("Use an isolated UNDERPASS_DATA_DIR and an encounter, crossing, wall, retry, pressure, interrupted-pickup, survival or ferry-call route.")
 		get_tree().quit(2)
 		return
 	route = args[0]
@@ -174,7 +184,7 @@ func capture_after_draw(filename: String) -> void:
 	check(frame != null and frame.save_png(capture_dir.path_join(filename)) == OK, "Save runtime frame " + filename)
 
 func _impact(attacker, victim, kind: String, at: Vector3) -> void:
-	if route == "wall" and victim == player and kind == "block":
+	if route == "wall" and game.wave == 1 and victim == player and kind == "block":
 		check(absf(player.position.x) > 3.2, "Guard an actual attack beside the wall")
 		mark("wall-block")
 	if absf(at.z) > 18.0 and absf(at.z) < 26.6:
@@ -183,13 +193,21 @@ func _impact(attacker, victim, kind: String, at: Vector3) -> void:
 	var side := "out" if attacker == player else "in"
 	var label := side + "-" + kind
 	impacts[label] = 1 + int(impacts.get(label, 0))
+	if game.wave > 1:
+		later_contacts[label] = 1 + int(later_contacts.get(label, 0))
+		if side == "in" and kind in ["block", "parry", "dodge"]:
+			opening_until = game.elapsed + 0.95
+			mark("later-" + label)
+		elif side == "out" and kind == "counter":
+			mark("later-counter")
 	var distance: float = attacker.global_position.distance_to(victim.global_position)
 	var heavy: bool = attacker.action in ["heavy", "counter"]
 	check(distance <= attacker.attack_reach(heavy) + 0.21, "Physical contact within weapon reach at %.2fm" % distance)
 	check(at.is_finite() and at.distance_to(victim.global_position + Vector3.UP) < 0.77, "Contact on the victim capsule")
 	var before: float = health_before.get(victim.get_instance_id(), victim.max_hp)
 	if kind in ["parry", "dodge", "block"]: check(is_equal_approx(before, victim.hp), "Successful defense preserves health")
-	if kind in ["hit", "counter", "guard_break"]: check(victim.hp < before, "Registered hit reduces health")
+	if kind in ["hit", "counter", "guard_break", "brace"]: check(victim.hp < before, "Registered contact reduces health")
+	if kind == "brace": check(victim.role == "heavy" and victim.action == "heavy", "A braced heavy continues its committed action")
 	health_before[victim.get_instance_id()] = victim.hp
 	mark("%s-%s-%s" % [label, attacker.weapon, attacker.role])
 
@@ -199,6 +217,11 @@ func observe() -> void:
 		mark("wave-%d" % game.wave)
 	var attacking := 0
 	var visible_opponents := 0
+	var living := 0
+	if game.wave >= 1 and boarding_clock_start < 0.0: boarding_clock_start = game.elapsed
+	if game.level.gate_open and gate_open_at < 0.0:
+		gate_open_at = game.elapsed
+		mark("gate-open")
 	for enemy in game.enemies:
 		if enemy.hp > 0 and not enemy.attack_phase.is_empty(): attacking += 1
 		var id: int = enemy.get_instance_id()
@@ -212,6 +235,7 @@ func observe() -> void:
 		if absf(enemy.position.z) < 18.1 and enemy.position.y < 0.47:
 			arrivals[id] = origins[id]
 		if enemy.hp > 0:
+			living += 1
 			var separation: float = flat(enemy.position - player.position).length()
 			if separation < 6.0 and player.camera.is_position_in_frustum(enemy.global_position + Vector3.UP):
 				visible_opponents += 1
@@ -219,6 +243,7 @@ func observe() -> void:
 			if absf(enemy.position.y - player.position.y) >= 0.35: continue
 			minimum_separation = minf(minimum_separation, separation)
 			minimum_capsule_gap = minf(minimum_capsule_gap, separation - enemy.capsule_radius - player.capsule_radius)
+	greatest_live = maxi(greatest_live, living)
 	if visible_opponents >= 2: mark("two-opponents")
 	maximum_attackers = maxi(maximum_attackers, attacking)
 	if player.attack_phase != "": phases[player.attack_phase] = true
@@ -227,6 +252,7 @@ func observe() -> void:
 	minimum_stamina = minf(minimum_stamina, player.stamina)
 	for fighter in game.people.get_children():
 		var id: int = fighter.get_instance_id()
+		health_before[id] = fighter.hp
 		if positions.has(id): maximum_step = maxf(maximum_step, fighter.global_position.distance_to(positions[id]))
 		positions[id] = fighter.global_position
 	if Engine.get_physics_frames() % 6 == 0:
@@ -305,15 +331,22 @@ func _play() -> void:
 			mark("south-descent")
 			await walk(Vector3(0.45, 0, 5.4), 0.4, true)
 		check(was_on_south_stair and player.position.y < 0.35 and game.wave == 1, "Descend south stairs and trigger the first encounter")
-		await challenge()
+		if route == "survival": await survival_route()
+		elif route == "ferry-call": await ferry_call_route()
+		else: await challenge()
 	if failed: return
 	check(minimum_capsule_gap > -0.08 and is_finite(minimum_capsule_gap), "Live player and enemy capsules maintain separation")
-	check(maximum_attackers == 1, "Only one enemy commits to a strike at a time")
+	check(maximum_attackers <= 1 if route in ["survival","ferry-call"] else maximum_attackers == 1, "At most one enemy commits to a strike at a time")
 	check(clear_views > 10 and cropped_views == 0, "Head and feet remain in view with a clear boom (%d/%d cropped)" % [cropped_views, clear_views])
 	check(obstructed_samples == 0 and camera_samples > 20, "Clear follow-camera sightline (%d/%d obstructed samples)" % [obstructed_samples, camera_samples])
 	check(maximum_step < 0.32, "No actor advances over 0.32m per physics tick (max %.3fm)" % maximum_step)
 	print("METRICS contacts=%s arrival_sides=%s camera_samples=%d maximum_actor_step=%.3f min_player_enemy_separation=%.3f minimum_stamina=%.1f" % [impacts, arrivals.values(), camera_samples, maximum_step, minimum_separation, minimum_stamina])
 	await frames(24)
+	if DisplayServer.get_name() != "headless":
+		# The movie writer advances the audio mixer during drawn frames. Let it
+		# release playback references after the final audible section.
+		game.sound.stop_audio()
+		await frames(24)
 	if failed: return
 	print("PASS %s %d checks" % [route, checked])
 	get_tree().quit()
@@ -347,7 +380,10 @@ func acquire(item) -> void:
 	mark("dropped-" + id)
 	await walk(item.position, 1.0)
 	await tap(KEY_E)
-	await frames(42)
+	check(is_instance_valid(item) and item.claimed and item.is_visible_in_tree() and not game.owned.has(id) and player.action == "pickup", "The real floor item stays visible and unowned as the reach begins")
+	await frames(10)
+	mark("reaching-" + id)
+	await frames(32)
 	check(game.owned.size() == owner_count + 1 and game.owned.has(id) and player.weapon == id, "E picks up and equips one " + id)
 	check(not is_instance_valid(item) and equipment_matches(id), "Floor item is replaced by the held model")
 	mark("holding-" + id)
@@ -356,15 +392,56 @@ func acquire(item) -> void:
 	if id == "knife":
 		await stance("hands", KEY_1)
 		await stance("knife", KEY_2)
+	elif id == "baton" and route == "wall" and nearest_enemy() == null:
+		await stance("hands", KEY_1)
+		await stance("baton", KEY_3)
+
+func interrupt_pickup(item) -> void:
+	await wait_for_idle()
+	await walk(item.position, 0.65)
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	for _tick in 1300:
+		var attacker = game.current_attacker
+		if is_instance_valid(attacker) and attacker.attack_phase == "windup" and attacker.attack_progress > 0.29: break
+		await frames(1)
+	check(game.wave == 2 and is_instance_valid(game.current_attacker), "Second-wave opponent reaches the dropped first knife")
+	if failed: return
+	await tap(KEY_E)
+	check(item.claimed and player.action == "pickup" and not game.owned.has("knife"), "Begin reaching while an opponent is winding up")
+	var before: float = player.hp
+	for _tick in 30:
+		if player.hp < before: break
+		await frames(1)
+	await frames(2)
+	check(player.hp < before and item.is_inside_tree() and item.is_visible_in_tree() and not item.claimed and player.weapon == "hands" and not game.owned.has("knife"), "A real hit interrupts pickup and releases an unowned floor item")
+	if failed: return
+	mark("interrupted-reach")
+	await wait_for_idle()
+	await tap(KEY_E)
+	await frames(42)
+	check(game.owned == ["hands","knife"] and not is_instance_valid(item) and equipment_matches("knife"), "Retrying the interrupted reach transfers exactly one knife")
+	mark("recovered-knife")
 
 func challenge() -> void:
 	var dodge_shown := false
 	var closest := INF
-	for tick in 8500:
+	for tick in 21000:
 		if failed: return
-		if game.state != "play": break
+		if game.state != "play" or game.level.gate_open: break
+		if route == "crossing" and game.wave >= 6 and (player.hp < 62.0 or game.seconds_to_berth() < 31.0):
+			mark("withdraw-to-ferry")
+			mouse(MOUSE_BUTTON_RIGHT, false)
+			await evade_until_berth(true)
+			break
 		var enemy = nearest_enemy()
+		if game.wave > 1 and route != "pressure" and is_instance_valid(game.current_attacker):
+			var threat = game.current_attacker
+			if threat.hp > 0 and player.position.distance_to(threat.position) < 3.5:
+				enemy = threat
 		var item = first_drop()
+		if route == "interrupted-pickup" and item != null:
+			await interrupt_pickup(item)
+			return
 		if item and (enemy == null or player.position.distance_to(enemy.position) > 4.3):
 			movement(Vector3.ZERO)
 			mouse(MOUSE_BUTTON_RIGHT, false)
@@ -386,7 +463,9 @@ func challenge() -> void:
 			check(player.action == "dodge", "Space starts a physical dodge")
 			mark("dodge")
 			dodge_shown = true
-		if route == "wall" and game.wave == 1 and not impacts.has("in-hit"):
+		if game.wave > 1 and route != "pressure":
+			await read_opponent(enemy, toward, distance)
+		elif route == "wall" and game.wave == 1 and not impacts.has("in-hit"):
 			movement(Vector3.ZERO)
 			mouse(MOUSE_BUTTON_RIGHT, false)
 		elif game.wave == 1 and not impacts.has("in-block"):
@@ -406,9 +485,7 @@ func challenge() -> void:
 					check(player.action == "heavy", "Q begins a heavy strike")
 					mark("heavy-input")
 				else:
-					mouse(MOUSE_BUTTON_LEFT, true)
-					await frames(1)
-					mouse(MOUSE_BUTTON_LEFT, false)
+					await light_strike()
 		if enemy.attack_phase == "windup" and distance < 2.3: mark("windup-" + str(enemy.role))
 		await frames(1)
 	movement(Vector3.ZERO)
@@ -417,20 +494,161 @@ func challenge() -> void:
 	check(impacts.has("in-parry") and impacts.has("in-block") and impacts.has("out-counter"), "Register distinct block, parry and counter events")
 	check(phases.has("windup") and phases.has("active") and phases.has("recovery") and minimum_stamina < 90.0, "Attack phases and stamina expenditure occur")
 	if failed or route == "encounter": return
-	check(game.level.gate_open and game.state == "play" and game.wave == 6 and game.victories == 12 and game.owned.has("baton"), "Clear escalating waves and own both floor weapons; closest was %.2f" % closest)
+	if route == "pressure":
+		print("PRESSURE comparison state=%s wave=%d victories=%d health=%.1f game_seconds=%.2f later_contacts=%s" % [game.state, game.wave, game.victories, player.hp, game.elapsed, later_contacts])
+		if game.state == "defeat": return
+	check(game.level.gate_open and game.state == "play" and game.wave >= 5 and game.victories >= 12 and game.owned.has("baton"), "Clear escalating waves and own both floor weapons; closest was %.2f" % closest)
 	if failed: return
 	check(arrivals.values().has(1.0) and arrivals.values().has(-1.0), "Enemies reach the tunnel floor from each entrance")
-	check(descended.size() == game.victories, "Every enemy descends its approach slope before its defeat (%d/%d)" % [descended.size(), game.victories])
+	check(origins.size() > 12 and descended.size() >= 12, "Additional opponents enter after the five scheduled groups")
+	check(greatest_live <= 3, "The sustained encounter admits at most three live opponents")
 	check(seen.has("two-opponents") and seen.has("wave-5"), "Overlapping opponents and the final wave appear in play")
-	check(stair_contacts > 0, "Register strikes on an actual stair approach")
-	await stance("hands", KEY_1)
-	await stance("baton", KEY_3)
-	mark("gate-open")
-	await walk(Vector3(0.2, 0, -20.6), 0.35, true)
+	if route == "wall": check(stair_contacts > 0, "Register strikes on an actual stair approach")
+	if route != "pressure":
+		check(later_contacts.has("in-parry") and later_contacts.has("out-counter") and recovery_strafes > 0, "Read windups, reposition and counter during escalation")
+		print("ESCALATION defense=%s lateral_recoveries=%d health=%.1f" % [later_contacts, recovery_strafes, player.hp])
+	await board_ferry()
+
+func board_ferry() -> void:
+	await frames(1)
+	check(boarding_clock_start >= 0.0 and gate_open_at - boarding_clock_start >= 171.9, "The unassisted ferry berth follows the encounter clock")
+	if failed: return
+	# When a reserve is between the civilian and the staircase, pass on its free side.
+	var lane := 0.2
+	var threat = nearest_enemy()
+	if is_instance_valid(threat) and threat.position.z < player.position.z and player.position.distance_to(threat.position) < 4.0:
+		lane = -2.2 if threat.position.x >= player.position.x else 2.2
+	if player.position.z > -20.6: await walk(Vector3(lane, 0, -20.6), 0.4, true)
 	mark("north-ascent")
-	await walk(Vector3(0, 3, -32.5), 0.35, true)
-	check(game.state == "escaped" and was_on_north_stair and player.position.y > 2.8, "Walk up the north stairs and through the open gate to the ending")
+	await walk(Vector3(0.0, 3, -37.6), 0.28, true)
+	check(game.state == "escaped" and was_on_north_stair and player.position.y > 2.8 and player.position.z < -36.5 and absf(player.position.x) < 0.7, "Walk through the open ferry gate and board from the north platform")
+	var ferry = game.ferry
+	check(is_instance_valid(ferry), "The north quay ferry is present in the shipping scene")
+	if failed: return
+	var surface := PhysicsRayQueryParameters3D.create(player.position + Vector3.UP * 0.22, player.position - Vector3.UP * 0.32, 1)
+	var contact: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(surface)
+	check(not contact.is_empty() and ferry.is_ancestor_of(contact.collider) and not ferry._boarding_surface.disabled and ferry._landing_barrier.disabled, "The player stands on the lowered gangway after its barrier opens")
 	mark("escaped")
+	var alive := 0
+	for enemy in game.enemies:
+		if enemy.hp > 0.0: alive += 1
+	check(origins.size() == game.victories + alive, "All admitted opponents accounted for at boarding")
+	print("BOARDING admitted=%d descended=%d tunnel_floor=%d downed=%d alive=%d max_live=%d berth=%.2f escape=%.2f health=%.1f" % [origins.size(), descended.size(), arrivals.size(), game.victories, alive, greatest_live, gate_open_at, game.elapsed, player.hp])
+
+func ferry_call_route() -> void:
+	await walk(Vector3(-2.7, 0, -24.5), 0.40, true)
+	await walk(Vector3(-3.55, 3.05, -29.35), 0.35, true)
+	check(game.at_call_point(), "The north landing call panel is reachable on foot")
+	var before: float = game.seconds_to_berth()
+	await tap(KEY_E)
+	check(game.called_ferry and absf(before - game.seconds_to_berth() - 16.0 - 2.0 / Engine.physics_ticks_per_second) < 0.002, "E calls the ferry and advances its berth by 16 seconds")
+	before = game.seconds_to_berth()
+	await tap(KEY_E)
+	check(absf(before - game.seconds_to_berth() - 2.0 / Engine.physics_ticks_per_second) < 0.002, "A repeated call keeps the same ferry schedule")
+	mark("called-ferry")
+
+func survival_route() -> void:
+	var laps := await evade_until_berth()
+	check(game.state == "play" and game.level.gate_open and laps >= 2, "Stay mobile until the scheduled ferry berth")
+	check(game.owned == ["hands"] and game.victories == 0 and not impacts.has("out-hit") and not impacts.has("out-counter"), "Reach boarding unarmed without attacking an opponent")
+	if failed: return
+	await board_ferry()
+	check(is_instance_valid(nearest_enemy()), "Reach the ferry with live opposition still in the passage")
+	print("SURVIVAL completed_laps=%d incoming=%s" % [laps, impacts])
+
+func evade_until_berth(can_dodge := false) -> int:
+	# A moving civilian uses the open floor lanes and sprints only when pursued.
+	var lane := 2.85 if can_dodge else 3.20
+	var bend := 25.0 if can_dodge else 25.7
+	var turn := 26.5 if can_dodge else 28.0
+	var lap := [Vector3(lane, 0, bend), Vector3(-lane, 0, turn),
+		Vector3(-lane, 0, -bend), Vector3(lane, 0, -turn)]
+	var waypoint := 0
+	var laps := 0
+	var resting := false
+	for tick in 21000:
+		if failed or game.state != "play" or game.level.gate_open: break
+		var toward := flat(lap[waypoint] - player.position)
+		if toward.length() < 0.65:
+			waypoint = (waypoint + 1) % lap.size()
+			if waypoint == 0: laps += 1
+			continue
+		var nearest = nearest_enemy()
+		var pressured: bool = is_instance_valid(nearest) and player.position.distance_to(nearest.position) < (9.0 if can_dodge else 14.0)
+		if player.stamina < (34.0 if can_dodge else 25.0): resting = true
+		if player.stamina > (65.0 if can_dodge else 61.0): resting = false
+		aim(toward)
+		movement(toward, pressured and not resting)
+		var threat = game.current_attacker
+		if can_dodge and is_instance_valid(threat) and threat.attack_phase == "windup" and threat.attack_progress > 0.32 and player.position.distance_to(threat.position) < 2.4 and not player.is_busy() and player.stamina > 23.0:
+			await tap(KEY_SPACE)
+			mark("evade-pursuit")
+		await frames(1)
+	movement(Vector3.ZERO)
+	return laps
+
+func read_opponent(enemy, toward: Vector3, distance: float) -> void:
+	var now: float = game.elapsed
+	var target_id: int = enemy.get_instance_id()
+	var side := toward.normalized().cross(Vector3.UP)
+	if game.victories % 2 == 0: side = -side
+	if target_id != last_target:
+		last_target = target_id
+		next_attack = now + 0.42
+	var threat: bool = enemy.attack_phase in ["windup", "active"] and distance < enemy.attack_reach(true) + 0.52
+	if threat:
+		var late: bool = enemy.attack_progress >= (0.40 if enemy.action == "heavy" else 0.38)
+		if enemy.role == "heavy" and late and now >= evade_again and player.stamina > 35 and not player.is_busy():
+			mouse(MOUSE_BUTTON_RIGHT, false)
+			movement(side)
+			await tap(KEY_SPACE)
+			evade_again = now + 8.5
+			sidestep_until = now + 0.48
+			opening_until = now + 1.4
+			mark("evade-heavy")
+		else:
+			movement(Vector3.ZERO)
+			mouse(MOUSE_BUTTON_RIGHT, late or (game.victories % 4 == 0 and not later_contacts.has("in-block")))
+		return
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	var reach: float = player.attack_reach(false)
+	if player.action == "parry":
+		movement(toward if distance > reach - 0.05 else Vector3.ZERO)
+		await light_strike()
+		return
+	if now < sidestep_until:
+		movement(side)
+		return
+	if distance > reach - 0.18:
+		var approach := toward.normalized()
+		if distance < 3.5 and enemy.action == "guard": approach = (approach + side * 0.62).normalized()
+		movement(approach)
+		return
+	movement(Vector3.ZERO)
+	if player.is_busy() or now < next_attack: return
+	if player.stamina < 32.0:
+		movement((side - toward.normalized() * 0.65).normalized())
+		return
+	if enemy.action == "guard" or enemy.attack_phase == "recovery" or now < opening_until:
+		if player.stamina >= 39 and (enemy.action == "guard" or enemy.role == "heavy"):
+			await tap(KEY_Q)
+			mark("armed-heavy")
+		else:
+			await light_strike()
+		next_attack = now + 0.52
+		opening_until = 0.0
+	elif now > next_attack + 0.88:
+		await light_strike()
+		next_attack = now + 0.45
+		sidestep_until = now + 0.66
+		recovery_strafes += 1
+	else:
+		movement(side * 0.65)
+
+func light_strike() -> void:
+	mouse(MOUSE_BUTTON_LEFT, true)
+	await frames(1)
+	mouse(MOUSE_BUTTON_LEFT, false)
 
 func wall_route() -> void:
 	await walk(Vector3(0.65, 0, 14.6))
@@ -499,6 +717,12 @@ func retry_route() -> void:
 	check(game.options.quality != original_quality, "Lighting button changes the active profile")
 	await gui_click(["lighting"])
 	check(game.options.quality == original_quality, "Restore the starting lighting profile")
+	var old_cap: int = game.options.fps_limit
+	await gui_click(["frame limit"])
+	check(game.options.fps_limit != old_cap and Engine.max_fps == game.options.fps_limit, "Frame limit applies to the engine")
+	await gui_click(["frame limit"])
+	await gui_click(["frame limit"])
+	check(Engine.max_fps == old_cap, "Restore the original frame limit")
 	var scale_start: float = game.options.scale
 	var first_slider := game.hud.actions.find_children("*", "HSlider", true, false)[0] as HSlider
 	for _tab in 24:

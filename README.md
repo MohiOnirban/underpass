@@ -1,51 +1,38 @@
 # UNDERPASS
 
-*The world above is at war. Below, life goes on.*
+Orrel is under curfew. The last ferry is coming into the north quay. You enter Passage 14 unarmed, just as footsteps start coming down the other staircase.
 
-A single-player, offline first-person story set in Orrel’s Passage 14. You find shelter, get to know Mara and Ivo, and decide what to do when the north gate starts to close.
+UNDERPASS is a compact, offline third-person survival game for keyboard and mouse. Fight for a dropped weapon, make room by dodging, or keep moving until the ferry docks. You can board with fighters still behind you.
 
-![Mara and Ivo in their shelter, captured in the Mac game](evidence/03-shelter.png)
+## Play on Mac
 
-## Play on macOS
+Download **UNDERPASS-macOS-2.0.0-rc1.zip** from the [combat release](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc1). Extract it, open **UNDERPASS.app**, and choose **Enter the crossing**. The app is ad-hoc signed. If Gatekeeper blocks this unnotarized build after your first launch attempt, use the app-specific **Open Anyway** in **System Settings → Privacy & Security**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
-Download **UNDERPASS-macOS-1.1.0-rc1.zip** from the [release page](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1). Extract the archive and open **UNDERPASS.app**. This release candidate is ad-hoc signed and unnotarized. Gatekeeper rejected it in a command-line assessment. After attempting to open the downloaded app, use the app-specific **Open Anyway** in **System Settings → Privacy & Security** if macOS blocks it. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
-
-Choose **New game** to start at the south stairs. **Continue** restores the start of the most recent chapter. Progress and settings are stored locally. You can return to the title and revisit the last chapter to see the other ending.
-
-The Mac build uses Metal Forward+. For more frame-rate headroom, open **Settings** and turn off **High quality rendering**. The toggle takes effect in the game.
-
-## Controls
+Descend the south stairs. Hold right click to guard. Guard just before contact and strike while your opponent recoils for a counter. Press **E** near a fallen weapon to take it. Listen for the ferry horns and head up the north stairs when the boarding lights come on. The crossing has a fast retry and stores display, sound and control settings locally.
 
 | Action | Control |
 | --- | --- |
-| Walk and look | W A S D or arrow keys, mouse |
-| Sprint, crouch | Hold Shift, hold C or Ctrl |
-| Interact, talk, kick the ball | Aim at the person or object and press E |
-| Flashlight, replace cell or wind dynamo | F, R |
-| Use dressing, fire when equipped | H, left mouse button |
-| Read next line | Space, Enter, or Continue |
-| Board, conversations and machines | Click or use keyboard focus; 1–9 also place board pieces |
-| Recall the current objective | Hold Tab |
-| Pause, back out of an activity | Esc |
+| Move and look | WASD or arrows, mouse |
+| Sprint | Shift |
+| Strike / heavy strike | Left click / Q |
+| Guard / parry | Hold right click / press it just before contact |
+| Dodge | Space with a direction, or Space to step back |
+| Pick up / use ferry call | E near the object |
+| Empty hands / knife / baton | 1 / 2 / 3 |
+| Pause | Esc |
 
-The brass diamond marks a lead when someone needs your help. At home you decide how to spend the evening. Sit with Mara, play a board game, share pears or listen to Ivo. Football is optional. A municipal register and closure order can be read up close. In the maintenance wing, a familiar sound travels from more than one place. Light lets you check who is really there.
+**Settings** offers lighting quality, display size, render scale, frame limit, mouse sensitivity and volume.
 
 ## Run the source
 
-Open project.godot in Godot 4.7.2 and press F6 on core/main.tscn or F5 to launch the configured game. From a terminal on this Mac:
+Use Godot 4.7.2. Open project.godot and press **F5**. On this Mac the following command launches the default game from the repository root.
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --path .
 ```
 
-Run the headless suite with `sh tests/run.sh`. Set `GODOT` to select another Godot executable. Test runs isolate their profiles in a temporary directory. To export, install Godot's matching macOS template, create `build/` and run:
+Run `sh tests/combat_routes.sh` for isolated physical-input regression. To check a macOS export instead, pass the extracted app path as its argument. The video driver records the actual renderer and stereo game output. [Testing and evidence](TEST_REPORT.md) · [Development handoff](process/HANDOFF.md) · [Asset licenses](ASSET_LICENSES.md) · [Combat concept pack and quality gate](art_direction/combat/README.md)
 
-```sh
-/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-release macOS build/UNDERPASS-macOS-1.1.0-rc1.zip
-```
+## Story edition
 
-The tested archive checksum is recorded in [the release verification](TEST_REPORT.md#mac-art-release-and-renderer-verification). The packaged resources can also be tested with `sh tests/packed_routes.sh /path/to/UNDERPASS.app`.
-
-## Development and verification
-
-[Gameplay screenshots](evidence/) · [Art direction and reference guide](art_direction/DIRECTION.md) · [Game design](GAME_DESIGN.md) · [Story](STORY.md) · [Characters](CHARACTERS.md) · [Architecture](ARCHITECTURE.md) · [Asset credits](ASSET_LICENSES.md) · [Test report](TEST_REPORT.md) · [Current handoff](process/HANDOFF.md)
+The seven-chapter first-person story with Mara and Ivo remains playable from core/main.tscn and its published Mac build. Its chapters, activities, two endings and saves are independent of the combat crossing. [Story edition, v1.1.0-rc1](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1) · [Story and characters](STORY.md)

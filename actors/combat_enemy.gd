@@ -26,6 +26,7 @@ var _use_heavy := false
 var _attack_chosen := false
 var _reserved := false
 var _repelled := false
+var _read_pressure := 0.0
 var _interrupted := false
 var _last_position := Vector3.ZERO
 var _last_drive := Vector3.ZERO
@@ -67,6 +68,7 @@ func _update_intent(delta: float) -> void:
 		_last_drive = Vector3.ZERO
 		return
 
+	_read_pressure = maxf(0.0,_read_pressure - delta * 0.36)
 	_route_left -= delta
 	_next_attempt -= delta
 	_guard_left -= delta
@@ -179,7 +181,7 @@ func _face_and_react(to_player: Vector3, distance: float, delta: float) -> void:
 		return
 	if not _read_windup:
 		_read_windup = true
-		_reaction_left = _random.randf_range(0.16, 0.28)
+		_reaction_left = _random.randf_range(0.11, 0.23) if seasoned else _random.randf_range(0.16, 0.28)
 	if _reaction_left <= 0.0:
 		return
 	_reaction_left -= delta
@@ -193,7 +195,7 @@ func _face_and_react(to_player: Vector3, distance: float, delta: float) -> void:
 		if _clear_step(sidestep, 1.30) and try_dodge(sidestep):
 			_next_attempt = maxf(_next_attempt, 0.32)
 			return
-	if response < (0.46 if role == "heavy" else 0.57):
+	if response < (0.46 if role == "heavy" else 0.57) + minf(0.30,_read_pressure * 0.12):
 		_guard_left = maxf(_guard_left, _random.randf_range(0.35, 0.57))
 		_next_attempt = maxf(_next_attempt, _guard_left)
 
@@ -291,11 +293,22 @@ func _clear_between(from: Vector3, to: Vector3, width: float) -> bool:
 
 
 func _on_impact(attacker: Node, victim: Node, kind: String, _at: Vector3) -> void:
+	if seasoned and victim == self and kind in ["block","brace"]:
+		_guard_left = 0.0
+		_circle_left = 0.0
+		_next_attempt = 0.03
+		_attack_chosen = true
+		_use_heavy = role == "heavy"
+		return
 	if attacker == self and kind in ["block", "parry", "dodge"]:
 		_repelled = true
 	elif victim == self and kind in ["hit", "counter", "guard_break"]:
 		_interrupted = true
-		_guard_left = 0.0
+		if seasoned and kind == "hit":
+			_read_pressure = minf(3.0,_read_pressure+1.0)
+			_guard_left = 0.85 if _read_pressure > 1.2 else 0.55
+		else:
+			_guard_left = 0.0
 		_circle_left = maxf(_circle_left, 0.22)
 
 

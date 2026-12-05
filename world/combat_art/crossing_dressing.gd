@@ -4,22 +4,23 @@ extends RefCounted
 const Conditions := preload("res://world/combat_art/water_field.tres")
 const Limestone := preload("res://world/combat_art/paving.gdshader")
 const Ceramic := preload("res://world/combat_art/weather.gdshader")
+const Masonry := preload("res://world/combat_art/street_finish.gdshader")
 const BrokenConcrete := preload("res://world/environment_art/materials/chipped_concrete/color.jpg")
 const PropCase := preload("res://world/environment_art/props/closed_case.glb")
 const PropsFabric := preload("res://world/environment_art/materials/denim_fabric_04/normal.jpg")
 const FiredoorTint := Color("753b37")
 const ExitGreen := Color("315448")
 const MAPS := "res://world/environment_art/materials/"
+const STREET_MAPS := "res://core/street_art/"
 
 
 func finishes(level: Node3D) -> void:
-	level._surfaces["screed"] = _paving("chipped_concrete", Color("b8ad9c"), true)
-	level._surfaces["chipped"] = _paving("chipped_concrete", Color("a8a093"), false)
-	level._surfaces["tile"] = _ceramic(Color("c2baaa"))
+	level._surfaces["screed"] = _paving("chipped_concrete", Color("b1ada6"), true)
+	level._surfaces["chipped"] = _paving("chipped_concrete", Color("a39f97"), false)
+	level._surfaces["tile"] = _ceramic(Color("bcbab0"))
 	level._surfaces["band"] = _ceramic(Color("597589"))
 	level._solid("evac_green", ExitGreen)
 	level._solid("alarm_red", FiredoorTint)
-	level._solid("aged_plaster", Color("a49c8d"))
 	level._solid("charred_plaster", Color("3b3935"))
 	level._solid("tube", Color("fff5da"), 3.9)
 	level._solid("wall_tube", Color("e4e4d7"), 2.2)
@@ -35,6 +36,44 @@ func finishes(level: Node3D) -> void:
 	structure.set_shader_parameter("relief", 0.46)
 	var trim: ShaderMaterial = level._surfaces.iron
 	trim.set_shader_parameter("neutralize", 0.88)
+	var old_brick: ShaderMaterial = level._surfaces.brick
+	old_brick.set_shader_parameter("neutralize", 0.80)
+	old_brick.set_shader_parameter("base_color", Color("a7a29a"))
+
+
+func grade_streetscape(street: Node3D) -> void:
+	for child in street.get_children():
+		if child is Node3D and child.position.is_equal_approx(Vector3(-12.0,2.70,-45.9)):
+			child.position = Vector3(-18.2,3.02,-33.5)
+	var apartment_scan := STREET_MAPS + "orrel_apartments_modular_urban_apartments_facade_plaster"
+	var render := _street_finish(load(apartment_scan + "_diff_1k.jpg"),
+		load(apartment_scan + "_nor_gl_1k.jpg"), Color("b2aba0"), 0.25)
+	var depot := _street_finish(preload("res://world/environment_art/materials/red_brick/color.jpg"),
+		preload("res://world/environment_art/materials/red_brick/normal.jpg"), Color("b8af9f"), 0.40)
+	for node in street.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		if part.mesh == null:
+			continue
+		for slot in part.mesh.get_surface_count():
+			var material := part.mesh.surface_get_material(slot)
+			if material == null:
+				continue
+			var surface := material.resource_name.to_lower()
+			if "facade_plaster" in surface:
+				part.set_surface_override_material(slot, render)
+			elif surface == "brick":
+				part.set_surface_override_material(slot, depot)
+
+
+func _street_finish(color: Texture2D, normal: Texture2D, tint: Color, paint: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = Masonry
+	material.set_shader_parameter("masonry", color)
+	material.set_shader_parameter("detail_normal", normal)
+	material.set_shader_parameter("aggregate", tint)
+	material.set_shader_parameter("remaining_paint", paint)
+	material.set_shader_parameter("conditions", Conditions)
+	return material
 
 
 func _paving(asset: String, tint: Color, tiled: bool) -> ShaderMaterial:
@@ -122,7 +161,7 @@ func _exit_panel(level: Node3D, parent: Node3D, side: int, z: float) -> void:
 	parent.add_child(sign)
 	level._box(sign, Vector3.ZERO, Vector3(1.72, 0.39, 0.055), "iron")
 	level._box(sign, Vector3(0, 0, 0.033), Vector3(1.64, 0.315, 0.014), "evac_green")
-	level._label(sign, "←  QUAY EXIT" if side < 0 else "QUAY EXIT  →",
+	level._label(sign, "QUAY EXIT  →" if side < 0 else "←  QUAY EXIT",
 		Vector3(0, 0.006, 0.044), 0.143, 0, Color("e5e8cf"))
 
 
@@ -189,6 +228,11 @@ func _dropcloth(level: Node3D, parent: Node3D, at: Vector3, turn: float) -> void
 
 
 func street_landings(level: Node3D, parent: Node3D) -> void:
+	_distant_fronts(level, parent)
+	# The public route is solid in the parent level; these slabs continue the street beyond its parapets.
+	for side in [-1,1]:
+		level._box(parent, Vector3(side*19.0,2.79,4.40), Vector3(27.48,0.38,81.20), "asphalt")
+	level._box(parent, Vector3(0,2.78,47.8), Vector3(26.0,0.36,13.5), "asphalt")
 	var random := RandomNumberGenerator.new()
 	random.seed = 184062
 	var multimesh := MultiMesh.new()
@@ -225,3 +269,33 @@ func street_landings(level: Node3D, parent: Node3D) -> void:
 			var x: float = side * 4.40
 			_trench(level, parent, Vector3(x, 3.077, end * 28.82), 1.55)
 			level._box(parent, Vector3(side * 5.08, 4.695, end * 23.62), Vector3(0.38, 0.036, 6.63), "chipped")
+
+
+func _distant_fronts(level: Node3D, parent: Node3D) -> void:
+	var blocks: Array[MeshInstance3D] = []
+	for node in parent.get_children():
+		var facade := node as MeshInstance3D
+		if facade != null and facade.mesh is BoxMesh and absf(facade.position.z) >= 42.5:
+			blocks.append(facade)
+	for index in blocks.size():
+		var block := blocks[index]
+		var position := block.position
+		var extent: Vector3 = block.mesh.size
+		var direction := signf(position.z)
+		var front := position.z - extent.z * 0.5 * direction
+		block.material_override = level._surfaces.brick if index % 3 == 0 else level._surfaces.concrete
+		for storey in int(extent.y / 1.88):
+			var y := 3.93 + float(storey) * 1.88
+			for column in [-1,1]:
+				var x: float = position.x + float(column) * 0.57
+				var opening := Vector3(x,y,front - direction * 0.027)
+				level._box(parent, opening, Vector3(0.61,1.10,0.06), "charred_plaster")
+				level._box(parent, opening + Vector3(0,-0.56,-direction * 0.048),Vector3(0.72,0.12,0.13), "chipped")
+				if (index + storey + column) % 4 != 0:
+					level._box(parent, opening + Vector3(0,0,-direction * 0.038), Vector3(0.04,1.03,0.026), "iron")
+		var roof := position + Vector3(0, extent.y * 0.5, 0)
+		level._box(parent, roof, Vector3(extent.x + 0.06,0.12,extent.z + 0.09), "chipped")
+		if index % 3 == 0:
+			for offset in [-0.92,-0.36,0.74]:
+				var cap := roof + Vector3(offset,0.2 + cos(offset + index) * 0.15,-direction * 1.31)
+				level._box(parent, cap, Vector3(0.34,0.46,0.39), "brick")

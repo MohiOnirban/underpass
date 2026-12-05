@@ -21,6 +21,7 @@ var caption := Label.new()
 var prompt := Label.new()
 var hint := Label.new()
 var wound := ColorRect.new()
+var flank := Label.new()
 var compact := false
 var body_font := SystemFont.new()
 var title_font := SystemFont.new()
@@ -58,7 +59,7 @@ func _fade(parent: Control, horizontal: bool, colors: PackedColorArray, offsets:
 	return rect
 
 func _overlay() -> void:
-	_fade(display,false,PackedColorArray([Color(0.01,0.025,0.03,0.39),Color.TRANSPARENT,Color.TRANSPARENT,Color(0.01,0.02,0.018,0.64)]),PackedFloat32Array([0,0.17,0.72,1]))
+	_fade(display,false,PackedColorArray([Color(0.01,0.025,0.03,0.39),Color(0.01,0.025,0.03,0.0),Color(0.01,0.02,0.018,0.0),Color(0.01,0.02,0.018,0.36)]),PackedFloat32Array([0,0.17,0.72,1]))
 	wound.color = Color(0.42,0.075,0.055,0)
 	display.add_child(wound)
 	wound.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -81,6 +82,8 @@ func _overlay() -> void:
 	_bottom_line(caption,-133,10)
 	_label(prompt,display,21,AMBER)
 	_bottom_line(prompt,-88,10)
+	_label(flank,display,17,AMBER)
+	flank.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_label(hint,display,14,FADED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -137,6 +140,13 @@ func _menu_shell() -> void:
 	rail.add_child(actions)
 	actions.add_theme_constant_override("separation",6)
 
+func blackout() -> void:
+	var cover := ColorRect.new()
+	cover.color = Color("#09100f")
+	root.add_child(cover)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_STOP
+
 func _resize() -> void:
 	compact = get_viewport().get_visible_rect().size.x < 950
 	center.offset_left = 32 if compact else 66
@@ -157,11 +167,12 @@ func show_state(state: String) -> void:
 	match state:
 		"title":
 			heading.text = "UNDERPASS"
-			deck.text = "The last ferry leaves at dusk. Its boarding gate is on the far side of Passage 14."
+			deck.text = "Orrel is under curfew. The last ferry is coming in across the road. Get through Passage 14 and be at the north gate when it docks."
 			first = _button("Enter the crossing",director.start_run,true)
 			_button("Controls",director.open_controls)
 			_button("Settings",director.open_settings)
-			_button("Quit",get_tree().quit)
+			_button("Credits",director.open_credits)
+			_button("Quit",director.quit_game)
 		"pause":
 			heading.text = "At a standstill"
 			deck.text = "Passage 14   /   %s" % _time(director.elapsed)
@@ -179,9 +190,32 @@ func show_state(state: String) -> void:
 			deck.text = "Display, sound and controls"
 			var quality: bool = director.options.quality
 			_button("Lighting     " + ("Cinematic" if quality else "Performance"),func(): director.change_option("quality",not quality); show_state("settings"))
+			var mode: int = director.options.display
+			_button("Display     " + director.WINDOW_MODES[mode],func(): director.change_option("display",(mode + 1) % director.WINDOW_MODES.size()); show_state("settings"))
+			var cap: int = director.options.fps_limit
+			_button("Frame limit     " + ("Display refresh" if cap == 0 else "%d FPS" % cap),func(): director.change_option("fps_limit",30 if cap == 0 else (60 if cap == 30 else 0)); show_state("settings"))
 			_slider("Render scale","scale",0.5,1.0,0.05)
 			_slider("Mouse sensitivity","sensitivity",0.4,2.0,0.1)
 			_slider("Volume","volume",0.0,1.0,0.05)
+			first = _button("Back",director.go_back,true)
+		"credits":
+			heading.text = "Credits"
+			deck.text = "An original game by Onirban Mohi and Codex."
+			var notices := RichTextLabel.new()
+			notices.custom_minimum_size = Vector2(0,205)
+			notices.add_theme_font_override("normal_font",body_font)
+			notices.add_theme_font_size_override("normal_font_size",15)
+			notices.add_theme_color_override("default_color",FADED)
+			var credit := "Character anatomy and clothing from the MakeHuman Community and contributors, Data Collection AB, Joel Palmius, Jonas Hauquier and Kasper Olesen. Surface scans, street and station assets from Poly Haven. The team created the fitted combat cast, motion, sound, ferry and crossing.\n\nGODOT ENGINE\n"
+			credit += Engine.get_license_text()
+			for part: Dictionary in Engine.get_copyright_info():
+				credit += "\n\n" + str(part.name)
+				for component: Dictionary in part.parts:
+					credit += "\n" + "\n".join(component.copyright) + "\n" + str(component.license)
+			var licenses := Engine.get_license_info()
+			for id in licenses: credit += "\n\n" + str(id) + "\n" + str(licenses[id])
+			notices.text = credit
+			actions.add_child(notices)
 			first = _button("Back",director.go_back,true)
 		"defeat":
 			heading.text = "Left behind"
@@ -244,11 +278,30 @@ func _process(_delta: float) -> void:
 	vital.value = 100.0*p.hp/p.max_hp
 	breath.value = p.stamina
 	equipment.text = {"hands":"EMPTY HANDS","knife":"KNIFE","baton":"BATON"}.get(p.weapon,"")
+	if p.stamina < 18: equipment.text += "   /   WINDED"
+	elif p.hp < 25: equipment.text += "   /   HURT"
 	status.text = director.status_line
 	caption.text = director.message if director.message_left > 0 else ""
-	prompt.text = ""
+	prompt.text = director.feedback if director.feedback_left > 0.0 else ""
 	if is_instance_valid(director.closest_item): prompt.text = "E     Pick up " + director.closest_item.kind
+	elif director.at_call_point(): prompt.text = "E     Signal the wheelhouse"
 	hint.text = "WASD  Move    ·    Shift  Sprint" if director.wave == 0 else ""
 	if director.wave == 1 and director.victories == 0:
 		hint.text = "LMB  Strike    ·    RMB  Guard    ·    Space  Dodge"
 	wound.color.a = director.flash*0.26
+	_threat_direction(p)
+
+func _threat_direction(p: CharacterBody3D) -> void:
+	flank.visible = false
+	var threat: Node3D = director.current_attacker
+	if not is_instance_valid(threat) or threat.get("attack_phase") != "windup": return
+	if p.position.distance_squared_to(threat.position) > 13.0: return
+	var camera: Camera3D = p.get("camera")
+	var at := threat.global_position+Vector3.UP
+	var bounds := get_viewport().get_visible_rect().size
+	var behind := camera.is_position_behind(at)
+	if not behind and Rect2(bounds*0.06,bounds*0.88).has_point(camera.unproject_position(at)): return
+	var right := (at-p.position).dot(camera.global_basis.x) >= 0.0
+	flank.text = "Behind  ›" if right else "‹  Behind"
+	flank.position = Vector2(bounds.x*0.82 if right else bounds.x*0.12,bounds.y*0.57)
+	flank.visible = true

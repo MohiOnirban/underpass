@@ -337,6 +337,13 @@ def dress(rig, body, role):
     jeans_mesh = next(obj for obj in rig.children if obj.name == 'Cloth_jeans')
     shirt = next(obj for obj in rig.children if obj.name == 'Cloth_tshirt')
     remove_faces(shirt, lambda face: abs(face.calc_center_median().x) > 0.124 or face.calc_center_median().y > -0.021)
+    if role == 'civilian':
+        hair = next(obj for obj in rig.children if obj.name == 'Hair_short04')
+        for vertex in hair.data.vertices:
+            x, y, z = vertex.co
+            crown = max(0.0, min(1.0, (z - 1.60) / 0.09))
+            vertex.co.x = x + 0.003 * crown
+            vertex.co.z = z + crown * (0.005 + 0.004 * math.sin(114 * x + 83 * y))
     for vertex in jeans_mesh.data.vertices:
         x, y, z = vertex.co
         if 0.24 < z < 0.83:
