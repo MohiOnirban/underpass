@@ -384,3 +384,5 @@ All ten source routes passed 1,127 checks, including retry after defeat. The Mac
 | Universal Mac ZIP | 322500439 | `9afaa49ff3b86eaaebedd3590f7af4351e32374b52d4b9b903bc0a4bf40ef5c1` |
 
 Reproduce with `sh tests/combat_routes.sh`. Run `UNDERPASS_ROUTES='health crossing' sh tests/combat_routes.sh /path/to/UNDERPASS.app` to verify the Mac package.
+
+**Published release checks, 2026-12-05 15:29 CST (Asia/Shanghai).** Both public ZIPs matched their GitHub SHA-256 receipts. The first and last 64 KiB of each public download matched the local archive. The Windows pack passed all 13 health checks in host Godot. The Windows runner launched the published EXE headlessly, then replayed the crossing against its packaged data using Windows Godot. The replay passed 293 checks. [Windows run](https://github.com/MohiOnirban/underpass/actions/runs/47494207957)

@@ -117,3 +117,7 @@ Published both playable ZIPs and the opening film at tag v2.0.0-rc3, commit `3d5
 ## 2026-12-05 15:18 CST (Asia/Shanghai)
 
 Implemented the requested 1:6 enemy-to-Remy health ratio and healing after each defeat. All ten source routes passed 1,127 checks. The signed Mac ZIP passed health and crossing on its frozen pack. Exported and checked the Windows ZIP. [RC4 test report](../TEST_REPORT.md#remy-health-balance-rc4)
+
+## 2026-12-05 15:29 CST (Asia/Shanghai)
+
+Both public ZIPs matched their GitHub SHA-256 receipts. The first and last 64 KiB of each public download matched the local archive. The Windows pack passed all 13 health checks in host Godot. The Windows runner launched the published EXE headlessly, then replayed the crossing against its packaged data using Windows Godot. The replay passed 293 checks. [Windows run](https://github.com/MohiOnirban/underpass/actions/runs/47494207957)

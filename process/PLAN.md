@@ -62,4 +62,4 @@ Release verified 2026-12-05 13:13 CST (Asia/Shanghai). [RC2 downloads and films]
 
 - [x] Give Remy six times each enemy’s health and restore 20% of his maximum health per defeat.
 - [x] Verify the healing cap, weapon drop, retry and complete crossing. Export Mac and Windows builds.
-- [ ] Verify both public download receipts and native Windows startup.
+- [x] Verify both public download receipts and native Windows startup.
