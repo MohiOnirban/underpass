@@ -30,6 +30,7 @@ var _contact_end_fraction := 0.0
 var _direction := Vector3.ZERO
 var _gait_phase := 0.0
 var _stride_scale := 1.0
+var _boot_floor := 0.0
 var _moving := false
 var _running := false
 var _grounded := true
@@ -53,11 +54,13 @@ class Foot:
 	var anchor := Vector3.INF
 	var weight := 0.0
 	var airborne := true
+	var side: float
 
-	func _init(rig: Skeleton3D, side: String) -> void:
-		leg = Vector3i(rig.find_bone("thigh_" + side),
-			rig.find_bone("calf_" + side), rig.find_bone("foot_" + side))
-		ball = rig.find_bone("ball_" + side)
+	func _init(rig: Skeleton3D, suffix: String) -> void:
+		leg = Vector3i(rig.find_bone("thigh_" + suffix),
+			rig.find_bone("calf_" + suffix), rig.find_bone("foot_" + suffix))
+		ball = rig.find_bone("ball_" + suffix)
+		side = 1.0 if suffix == "l" else -1.0
 
 
 func setup(role: String) -> void:
@@ -77,6 +80,9 @@ func setup(role: String) -> void:
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_rig = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_feet = [Foot.new(_rig, "l"), Foot.new(_rig, "r")]
+	var boots := _model.find_child("Cloth_boots", true, false) as MeshInstance3D
+	if boots:
+		_boot_floor = boots.mesh.get_aabb().position.y
 	_reach_arm = Vector3i(_rig.find_bone("upperarm_r"), _rig.find_bone("lowerarm_r"), _rig.find_bone("hand_r"))
 	_spine = _rig.find_bone("spine_02")
 	_hips = _rig.find_bone("pelvis")
@@ -219,6 +225,9 @@ func _ground_feet(clip: String, delta: float) -> void:
 		if result.is_empty() or result.normal.y < 0.65:
 			continue
 		var floor: Vector3 = result.position
+		if _action == "pickup":
+			_plant_pickup_foot(foot, floor, result.normal)
+			continue
 		var floor_height := floor.y + 0.011
 		# A planted ball can stay at the floor while the heel rises for toe-off.
 		var amount := foot.weight if absf(floor_height - sole.y) < 0.32 else 0.0
@@ -231,7 +240,24 @@ func _ground_feet(clip: String, delta: float) -> void:
 			_solve_chain(foot.leg, ankle.origin + correction)
 
 
-func _solve_chain(chain: Vector3i, target: Vector3) -> void:
+func _plant_pickup_foot(foot: Foot, floor: Vector3, normal: Vector3) -> void:
+	# The toe joint sits inside the shoe. Align the boot's binding pose and
+	# use the actual shoe's bottom, so both heel and toe clear the surface.
+	var rest := _rig.get_bone_global_rest(foot.leg.z)
+	var ball_rest := _rig.get_bone_rest(foot.ball)
+	var local_up := (_rig.global_basis.inverse() * normal).normalized()
+	var alignment := Basis(Quaternion(Vector3.UP, local_up))
+	var height := rest.origin.y - _boot_floor + 0.009
+	var ankle_offset := Vector3.UP * height - (rest.basis * ball_rest.origin).slide(Vector3.UP)
+	var target := _rig.to_local(floor) + alignment * ankle_offset
+	var knee_pole := Vector3(foot.side * 0.26, 0.62, 1.0)
+	var knee_floor := _rig.to_local(floor).y + 0.14
+	_solve_chain(foot.leg, target, knee_pole, knee_floor, alignment * rest.basis)
+	_rig.set_bone_pose_rotation(foot.ball, ball_rest.basis.get_rotation_quaternion())
+
+
+func _solve_chain(chain: Vector3i, target: Vector3, pole_guide := Vector3.ZERO,
+		minimum_joint_height := -INF, end_basis := Basis.IDENTITY) -> void:
 	var first := _rig.get_bone_global_pose(chain.x)
 	var second := _rig.get_bone_global_pose(chain.y)
 	var end := _rig.get_bone_global_pose(chain.z)
@@ -243,13 +269,23 @@ func _solve_chain(chain: Vector3i, target: Vector3) -> void:
 	var original := (end.origin - first.origin).normalized()
 	if direction.is_zero_approx() or original.is_zero_approx():
 		return
-	var pole := (upper - original * upper.dot(original)).normalized()
-	pole = (Quaternion(original, direction) * pole).normalized()
+	var constrained := not pole_guide.is_zero_approx()
+	var pole := pole_guide.slide(direction).normalized() if constrained else (
+		Quaternion(original, direction) * upper.slide(original).normalized())
 	if pole.is_zero_approx():
 		return
 	var distance := clampf(first.origin.distance_to(target), absf(a - b) + 0.008, a + b - 0.005)
 	var along := (a * a + distance * distance - b * b) / (2.0 * distance)
-	var bend := direction * along + pole * sqrt(maxf(0.0, a * a - along * along))
+	var radius := sqrt(maxf(0.0, a * a - along * along))
+	var joint_center := first.origin + direction * along
+	if radius > 0.001 and joint_center.y + pole.y * radius < minimum_joint_height:
+		var up := Vector3.UP.slide(direction)
+		if up.length_squared() > 0.0001:
+			var rise := clampf((minimum_joint_height - joint_center.y) / (radius * up.length()), -1.0, 1.0)
+			var across := direction.cross(up).normalized()
+			var side := -1.0 if across.dot(pole) < 0.0 else 1.0
+			pole = up.normalized() * rise + across * side * sqrt(1.0 - rise * rise)
+	var bend := direction * along + pole * radius
 	var rotate_upper := Basis(Quaternion(upper.normalized(), bend.normalized()))
 	var rotate_lower := Basis(Quaternion((rotate_upper * lower).normalized(), (direction * distance - bend).normalized()))
 	var first_basis := rotate_upper * first.basis
@@ -257,7 +293,8 @@ func _solve_chain(chain: Vector3i, target: Vector3) -> void:
 	var parent := _rig.get_bone_global_pose(_rig.get_bone_parent(chain.x)).basis
 	_rig.set_bone_pose_rotation(chain.x, (parent.inverse() * first_basis).get_rotation_quaternion())
 	_rig.set_bone_pose_rotation(chain.y, (first_basis.inverse() * second_basis).get_rotation_quaternion())
-	_rig.set_bone_pose_rotation(chain.z, (second_basis.inverse() * end.basis).get_rotation_quaternion())
+	var terminal := end_basis if constrained else end.basis
+	_rig.set_bone_pose_rotation(chain.z, (second_basis.inverse() * terminal).get_rotation_quaternion())
 
 
 func _reach_for_pickup() -> void:
@@ -269,16 +306,35 @@ func _reach_for_pickup() -> void:
 		return
 	var wrist := _rig.get_bone_global_pose(_reach_arm.z)
 	var target := _rig.to_local(_pickup_target) - wrist.basis * _grip_pose.origin
+	# Keep the pelvis over the supporting legs. Reach by hinging the torso
+	# toward the drop and extending the arm without pushing the hips into the floor.
+	var hips := _rig.get_bone_global_pose(_hips)
+	var hip_parent := _rig.get_bone_global_pose(_rig.get_bone_parent(_hips)).basis
+	var floor_height := _rig.to_local(global_position).y
+	var hip_offset := Vector3(0.0, maxf(0.0, floor_height + 0.40 - hips.origin.y), 0.0)
+	var toward := (target - hips.origin).slide(Vector3.UP).limit_length(0.12)
+	hip_offset += toward * weight
+	_rig.set_bone_pose_position(_hips, _rig.get_bone_pose_position(_hips) + hip_parent.inverse() * hip_offset)
+	_rotate_pose_bone(_hips, Vector3.RIGHT, 0.49 * weight)
+	_rotate_pose_bone(_spine, Vector3.RIGHT, 0.34 * weight)
+	_rotate_pose_bone(_spine, Vector3.UP, 0.29 * weight)
+	wrist = _rig.get_bone_global_pose(_reach_arm.z)
 	var shoulder := _rig.get_bone_global_pose(_reach_arm.x).origin
-	var elbow := _rig.get_bone_global_pose(_reach_arm.y).origin
-	var arm_length := shoulder.distance_to(elbow) + elbow.distance_to(wrist.origin)
-	var extension := maxf(0.0, shoulder.distance_to(target) - arm_length + 0.015)
-	if extension > 0.0:
-		var lean := (target - shoulder).normalized() * minf(extension, 0.43) * weight
-		var parent := _rig.get_bone_global_pose(_rig.get_bone_parent(_hips)).basis
-		_rig.set_bone_pose_position(_hips, _rig.get_bone_pose_position(_hips) + parent.inverse() * lean)
-		wrist = _rig.get_bone_global_pose(_reach_arm.z)
+	var grip_offset := wrist.basis * _grip_pose.origin
+	var reach_direction := (_rig.to_local(_pickup_target) - shoulder).normalized()
+	var align := Quaternion(grip_offset.normalized(), reach_direction)
+	var wrist_parent := _rig.get_bone_global_pose(_reach_arm.y).basis
+	var reaching_basis := Basis(Quaternion.IDENTITY.slerp(align, weight * 0.73)) * wrist.basis
+	_rig.set_bone_pose_rotation(_reach_arm.z, (wrist_parent.inverse() * reaching_basis).get_rotation_quaternion())
+	wrist = _rig.get_bone_global_pose(_reach_arm.z)
+	target = _rig.to_local(_pickup_target) - wrist.basis * _grip_pose.origin
 	_solve_chain(_reach_arm, wrist.origin.lerp(target, weight))
+
+
+func _rotate_pose_bone(bone: int, direction: Vector3, angle: float) -> void:
+	var parent := _rig.get_bone_global_pose(_rig.get_bone_parent(bone)).basis
+	var axis := (parent.inverse() * direction).normalized()
+	_rig.set_bone_pose_rotation(bone, Quaternion(axis, angle) * _rig.get_bone_pose_rotation(bone))
 
 
 func _direct_hit_pose() -> void:

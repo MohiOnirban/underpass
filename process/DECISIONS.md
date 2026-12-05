@@ -20,3 +20,7 @@ Use the physical ferry arrival to decide when boarding opens. Limit the number o
 
 ## 2026-12-05 11:32 CST (Asia/Shanghai)
 Keep v2.0.0-rc1 as the reproducible combat baseline and v1.1.0-rc1 as the earlier environment baseline. Use the same physical input driver and record actual posed bones alongside rendered motion. Relaxed movement should read as a walk; Shift should visibly change gait. Resolve camera preference through collision before placing the lens. Use the actual hand, falling prop and pickup handle as the three equipment reference points.
+
+## 2026-12-05 12:20 CST (Asia/Shanghai)
+
+Keep the captured 1.8 m/s walk and 4.6 m/s sprint. A stride test now compares planted ankle travel and opposing arm swing with the tagged build. Frame review exposed floor penetration the first pickup test missed. The regression now skins the boot vertices against the live bones and checks the floor, knees and hand in the same reach. An item just outside arm's length triggers a short physical approach step. Keep the full shadow setup after a selective-caster trial reduced draw submissions without a repeatable frame-time gain.

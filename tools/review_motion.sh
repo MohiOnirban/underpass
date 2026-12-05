@@ -23,7 +23,7 @@ case "$1" in
         cd "$work" ;;
 esac
 case "$mode" in
-    movie) set -- "$@" --resolution 1280x720 --fixed-fps 30 --write-movie "$work/motion.avi" ;;
+    movie) set -- "$@" --resolution 1280x720 --fixed-fps 60 --write-movie "$work/motion.avi" ;;
     headless) set -- "$@" --headless --fixed-fps 60 ;;
     *) echo "Expected movie or headless" >&2; exit 2 ;;
 esac

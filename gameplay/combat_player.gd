@@ -94,6 +94,7 @@ func _physics_process(delta: float) -> void:
 	if _framing_delay <= 0.0:
 		_framing_delay = 0.10
 		camera.combat_framing = _combat_framing()
+	camera.pickup_focus = pickup_point if action == "pickup" else Vector3.INF
 	camera.follow(global_position, yaw, _pitch, delta, _camera_snap)
 	_camera_snap = false
 

@@ -39,3 +39,7 @@ blender --background --factory-startup --threads 4 --python-exit-code 1 \
   --output-dir /path/to/test/combat-glbs \
   --mocap-archive /path/to/Male1_bvh.zip
 ```
+
+After baking motion, the [combat surface pass](../../tools/characters/combat_surface_pass.py) refits the civilian's sling strap, jacket zip and hood, adds garment folds and worn stitched fabrics, and derives hair and cloth finishes from the original licensed maps. It preserves each role’s 34 animated clips, skin weights, UVs and face shapes. Run it offline with Python, NumPy and Pillow using `--input-dir /path/to/motion-combat-glbs --output-dir /path/to/finished-glbs`.
+
+The standard fighter uses a close crop fitted to the existing MakeHuman CC0 scalp. The [scalp and stubble pass](../../tools/characters/combat_buzz_cut.py) adds the faded hairline and skinned bristles after the surface pass. Its inputs are the finished standard GLB and an output filename.

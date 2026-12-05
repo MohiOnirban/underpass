@@ -12,8 +12,8 @@ const ENEMY_LAYER := 8
 const FIGHTER_MASK := WORLD_LAYER | PLAYER_LAYER | ENEMY_LAYER
 const FighterVisual := preload("res://actors/combat_visual.gd")
 const STEP_HEIGHT := 0.25
-const PICKUP_ARM_REACH := 0.82
-const PICKUP_APPROACH_TIME := 0.53
+const PICKUP_ARM_REACH := 0.70
+const PICKUP_APPROACH_TIME := 0.68
 const EQUIPMENT_TRANSFER_FRACTION := 0.44
 const MAX_STAMINA := 100.0
 const WEAPONS := ["hands", "knife", "baton"]
@@ -321,7 +321,7 @@ func _move_body(delta: float) -> void:
 		face_toward(pickup_point, 10.0 * delta)
 		var toward := pickup_point - global_position
 		toward.y = 0.0
-		desired = toward.normalized() * clampf((toward.length() - 0.64) * 6.4, 0.0, 2.1)
+		desired = toward.normalized() * clampf((toward.length() - 0.52) * 6.4, 0.0, 2.1)
 	elif action == "pickup" and pickup_point.is_finite():
 		if _phase_elapsed < _duration * EQUIPMENT_TRANSFER_FRACTION and _pickup_distance() > 0.12:
 			face_toward(pickup_point,13.0*delta)

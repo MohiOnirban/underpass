@@ -1,22 +1,31 @@
 #!/bin/sh
 # Sequential Forward+ Metal measurements with fresh per-profile settings.
 set -eu
-if [ "$#" -gt 3 ] || { [ "$#" -eq 3 ] && [ "$3" != high-720 ]; }; then
-    echo "Usage: sh tools/combat_benchmark.sh [source|/path/to/UNDERPASS.app] [output-directory] [high-720]" >&2
+if [ "$#" -gt 3 ]; then
+    echo "Usage: sh tools/combat_benchmark.sh [source|/path/to/UNDERPASS.app] [output-directory] [performance-1080p|high-100|high-720]" >&2
     exit 2
 fi
+profiles="high-100 low-100 high-75 low-75"
+resolution=1920x1080
+case "${3:-}" in
+    '') ;;
+    performance-1080p) profiles="low-75 low-100" ;;
+    high-100) profiles=high-100 ;;
+    high-720)
+        profiles=high-720
+        resolution=1280x720
+        ;;
+    *)
+        echo "Expected performance-1080p, high-100 or high-720, got $3" >&2
+        exit 2
+        ;;
+esac
 project=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 engine=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
 work=$(mktemp -d "${TMPDIR:-/tmp}/underpass-combat-bench.XXXXXX")
 output=${2:-$work/results}
 mkdir -p "$output"
 output=$(CDPATH= cd -- "$output" && pwd)
-profiles="high-100 low-100 high-75 low-75"
-resolution=1920x1080
-if [ "${3:-}" = high-720 ]; then
-    profiles=high-720
-    resolution=1280x720
-fi
 case "${1:-source}" in
     source)
         scene=res://tools/combat_benchmark.tscn

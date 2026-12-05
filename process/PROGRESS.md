@@ -70,3 +70,10 @@ Fetched the story art release tag and replayed the signed combat RC1 on the M1. 
 
 ## 2026-12-05 11:53 CST (Asia/Shanghai)
 The three rigs now have captured locomotion and 34 clips each. A repeated input study on Metal measured opposite arm and leg phasing during sprint (correlation −0.893, previously +0.462), with median support-ankle speed falling from 1.42 to 0.81 m/s at the same 4.60 m/s travel speed. The first fight exposed a 14 cm handoff jump in an intermediate pass. The updated pickup follows the real floor handle through the wrist pose and respects interruptions. Physical release, stakeout, evasive escape and story regressions have passed on source. Native 2K floor/wall materials and primary cast shadows have been reviewed against both earlier releases. The candidate still needs final character finishes, package QA, frame timings and public downloads.
+
+## 2026-12-05 12:10 CST (Asia/Shanghai)
+The first integrated checkpoint is b86ce91 on GitHub. Native encounter footage led to a tighter combat composition and a gentler shoulder shift while reaching. A studio comparison caught exposed scalp on an early hair pass and overly strong weave. Corrected the skin coverage, repaired the civilian sling and jacket zip, and fitted the standard fighter with a short crop. A separate pickup review caught a serious crouch defect after the visible weapon transfer was already within 0.1 mm. On the previous candidate, the right knee entered the floor by 25–31 cm. The fighter now steps closer; acceptance also measures both knees and the skinned soles during pickup.
+
+## 2026-12-05 12:24 CST (Asia/Shanghai)
+
+Froze the universal RC2 package after the crouch, handoff and garment fixes. The extracted ZIP passed strict signature verification and the embedded PCK matched the tested export byte for byte. Independent QA ran all nine combat routes on that PCK, including three successful boardings with active pursuers. The full recording was interrupted at a pause on its first attempt. Added a capture-only window flag to keep desktop input out of the recording and started a fresh run. [QA results and source-only story check](../TEST_REPORT.md)

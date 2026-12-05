@@ -2,6 +2,8 @@ extends Node
 ## Walks the configured shipping scene using physical keys, mouse events and GUI clicks.
 ## The director and actors are observed but never commanded by this driver.
 
+const HANDOFF_ROUTES := ["encounter","equipment","edge-pickup"]
+
 var game
 var player
 var route := ""
@@ -55,13 +57,15 @@ func _opponent_cue(kind: String, _at: Vector3, who: CharacterBody3D) -> void:
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 1 or args[0] not in ["encounter","equipment","camera","crossing","wall","retry","pressure","interrupted-pickup","survival","ferry-call"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
+	if args.size() != 1 or args[0] not in ["encounter","equipment","edge-pickup","camera","crossing","wall","retry","pressure","interrupted-pickup","survival","ferry-call"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
 		push_error("Supply an isolated UNDERPASS_DATA_DIR and a supported combat route.")
 		get_tree().quit(2)
 		return
 	route = args[0]
 	capture_dir = OS.get_environment("UNDERPASS_COMBAT_CAPTURE_DIR")
 	if not capture_dir.is_empty():
+		# Keep real desktop keypresses out of unattended movie captures.
+		get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 		DirAccess.make_dir_recursive_absolute(capture_dir)
 		event_log = FileAccess.open(capture_dir.path_join("events.tsv"), FileAccess.WRITE)
 		if event_log == null:
@@ -194,7 +198,7 @@ func capture_after_draw(filename: String) -> void:
 	check(frame != null and frame.save_png(capture_dir.path_join(filename)) == OK, "Save runtime frame " + filename)
 
 func _impact(attacker, victim, kind: String, at: Vector3) -> void:
-	if route in ["encounter", "equipment"] and attacker == player and game.wave == 1 and attacker.weapon == "hands" and kind in ["hit", "counter"]:
+	if route in HANDOFF_ROUTES and attacker == player and game.wave == 1 and attacker.weapon == "hands" and kind in ["hit", "counter"]:
 		_observe_hand_contact(victim, attacker.action)
 	if victim == player:
 		var windup: Array = opponent_windups.get(attacker.get_instance_id(), [])
@@ -205,7 +209,7 @@ func _impact(attacker, victim, kind: String, at: Vector3) -> void:
 		if windup[1] == "heavy": shortest_heavy_warning = minf(shortest_heavy_warning, warning)
 		check(warning >= (0.41 if windup[1] == "heavy" else 0.25) and warning < 1.2, "An opponent signals and commits to the current attack before contact")
 		opponent_windups.erase(attacker.get_instance_id())
-	if route in ["encounter", "equipment"] and victim != player and victim.hp <= 0.0 and victim.weapon in ["knife", "baton"] and not measured_equipment.has(victim.weapon) and not is_instance_valid(pickup_floor_model):
+	if route in HANDOFF_ROUTES and victim != player and victim.hp <= 0.0 and victim.weapon in ["knife", "baton"] and not measured_equipment.has(victim.weapon) and not is_instance_valid(pickup_floor_model):
 		var held_model: Node3D = victim.get_node("Visual")._held
 		check(is_instance_valid(held_model) and held_model.is_visible_in_tree(), "Opponent holds the weapon immediately before release")
 		if failed: return
@@ -253,7 +257,7 @@ func _observe_hand_contact(victim, action: String) -> void:
 		nearest = minf(nearest, point.distance_to(axis) - radius)
 	opening_hand_contacts[action] = nearest
 	print("HAND_CONTACT %s skin_marker_to_capsule_m=%.3f" % [action, nearest])
-	if route == "equipment": check(nearest < 0.09, "Visible unarmed strike reaches the opponent capsule on contact")
+	if route != "encounter": check(nearest < 0.09, "Visible unarmed strike reaches the opponent capsule on contact")
 
 func _observe_release(victim, held_transform: Transform3D, mesh_name: StringName, id: String) -> void:
 	var item = game.items.get_child(-1)
@@ -265,7 +269,7 @@ func _observe_release(victim, held_transform: Transform3D, mesh_name: StringName
 		pickup_floor_model.global_basis.orthonormalized().get_rotation_quaternion()))
 	check(victim.weapon == "hands" and not is_instance_valid(victim.get_node("Visual")._held), "Released weapon leaves the opponent's hand")
 	print("DROP_HANDOFF %s position_gap_m=%.4f rotation_gap_deg=%.2f" % [id, drop_release_gap, drop_release_angle])
-	if route == "equipment":
+	if route != "encounter":
 		check(drop_release_gap < 0.03 and drop_release_angle < 3, "The dropped weapon starts at its last held position and orientation")
 		var collider: CollisionShape3D = item.find_children("*","CollisionShape3D",true,false)[0]
 		var box := collider.shape as BoxShape3D
@@ -284,7 +288,7 @@ func _observe_pickup(id: String) -> void:
 	var pickup_grip_gap := grip.origin.distance_to(pickup_floor_model.global_position)
 	var pickup_phase: float = player._phase_elapsed / player._duration
 	print("PICKUP_HANDOFF %s palm_gap_m=%.4f phase=%.3f" % [id, pickup_grip_gap, pickup_phase])
-	if route == "equipment":
+	if route != "encounter":
 		check(game.owned.count(id) == 1 and equipment_matches(id) and not pickup_floor_model.is_visible_in_tree(), "Ownership, visible palm equipment and floor copy change together")
 	var floor_point := pickup_floor_model.global_position
 	var floor_rotation := pickup_floor_model.global_basis.orthonormalized().get_rotation_quaternion()
@@ -298,10 +302,10 @@ func _observe_pickup(id: String) -> void:
 		var angle := rad_to_deg(held_model.global_basis.orthonormalized().get_rotation_quaternion().angle_to(floor_rotation))
 		var gap := held_model.global_position.distance_to(floor_point)
 		print("PICKUP_MODEL %s visible_handle_gap_m=%.4f rotation_gap_deg=%.2f" % [id, gap, angle])
-		if route == "equipment":
+		if route != "encounter":
 			check(angle < 8.0 and gap < 0.065, "The visible model preserves its floor handle position and orientation on transfer")
 	print("PICKUP_POSE %s completed_physics_step_gap_m=%.4f" % [id, pickup_presented_gap])
-	if route == "equipment":
+	if route != "encounter":
 		check(pickup_grip_gap < 0.065 and pickup_presented_gap < 0.065 and pickup_phase >= 0.40 and pickup_phase <= 0.50, "The palm reaches the physical handle during the middle of the pickup")
 
 func observe() -> void:
@@ -413,7 +417,7 @@ func _play() -> void:
 	check(is_instance_valid(player) and game.state == "play", "Title button starts the crossing")
 	if failed: return
 	player.impact.connect(_impact)
-	if route in ["encounter", "equipment"]: player.equipped.connect(_observe_pickup)
+	if route in HANDOFF_ROUTES: player.equipped.connect(_observe_pickup)
 	check(player.weapon == "hands" and game.owned == ["hands"] and player.camera.current, "Player starts unarmed in third person")
 	mark("south-landing")
 	await frames(16)
@@ -481,12 +485,29 @@ func acquire(item) -> void:
 	await frames(16)
 	check(item.position.y > player.position.y - 0.25 and item.position.y < player.position.y + 0.78, "Dropped item lands at a reachable height")
 	mark("dropped-" + id)
-	await walk(item.position, 1.0)
+	var start: Vector3
+	if route == "edge-pickup":
+		var away := flat(player.position - item.handle_position()).normalized()
+		await walk(item.handle_position() + away * 1.26, 0.06)
+		await frames(14)
+		start = player.global_position
+		var distance := flat(item.handle_position() - start).length()
+		print("EDGE_REACH starting_distance_m=%.3f" % distance)
+		check(distance > 1.12 and distance < 1.40 and game.closest_item == item, "The floor prompt is available outside standing arm's reach")
+	else:
+		await walk(item.position, 1.0)
 	await tap(KEY_E)
 	check(is_instance_valid(item) and item.claimed and item.is_visible_in_tree() and not game.owned.has(id) and player.action == "pickup", "The real floor item stays visible and unowned as the reach begins")
 	await frames(10)
 	mark("reaching-" + id)
 	await frames(32)
+	if route == "edge-pickup":
+		for _tick in 35:
+			if game.owned.has(id): break
+			await frames(1)
+		var approach := flat(player.global_position - start).length()
+		print("EDGE_REACH approach_m=%.3f" % approach)
+		check(approach > 0.24 and approach < 0.95, "The civilian physically steps toward the handle before acquiring it")
 	check(game.owned.size() == owner_count + 1 and game.owned.has(id) and player.weapon == id, "E picks up and equips one " + id)
 	check(not is_instance_valid(item) and equipment_matches(id), "Floor item is replaced by the held model")
 	mark("holding-" + id)
@@ -549,7 +570,7 @@ func challenge() -> void:
 			movement(Vector3.ZERO)
 			mouse(MOUSE_BUTTON_RIGHT, false)
 			await acquire(item)
-			if (route == "encounter" and game.owned.has("knife")) or (route == "equipment" and game.owned.has("baton")): break
+			if (route in ["encounter","edge-pickup"] and game.owned.has("knife")) or (route == "equipment" and game.owned.has("baton")): break
 			continue
 		if enemy == null:
 			if game.level.gate_open: break
@@ -596,7 +617,7 @@ func challenge() -> void:
 	check(closest < 1.55 and game.victories > 0 and game.owned.has("knife"), "Defeat the first opponent and collect their knife")
 	check(impacts.has("in-parry") and impacts.has("in-block") and impacts.has("out-counter"), "Register distinct block, parry and counter events")
 	check(phases.has("windup") and phases.has("active") and phases.has("recovery") and minimum_stamina < 90.0, "Attack phases and stamina expenditure occur")
-	if route in ["encounter","equipment"]:
+	if route in HANDOFF_ROUTES:
 		check(measured_equipment == (["knife", "baton"] if route == "equipment" else ["knife"]), "Measure release and acquisition for each required model")
 		check(opening_hand_contacts.has("counter") and opening_hand_contacts.has("heavy"), "Observe both opening unarmed contact poses")
 		return

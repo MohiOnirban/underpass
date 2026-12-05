@@ -35,6 +35,6 @@ Creative integration: retain both approved ferry endings; verify a full route th
 
 - [x] Recover the exact shelter and combat release tags. Record the released game's traversal and compare the fight, lighting and gait with the supplied reference.
 - [x] Retarget captured human gait onto the three existing rigs. Compare motion and planted-foot travel through walking, running, turns and stops.
-- [ ] Review the new passage surfaces, character materials and practical lighting in close and wide gameplay views.
-- [ ] Verify orbit, configurable follow distance, walls and ceilings, contact and recovery, opposition, visible drops, pickup interruption and equipment timing.
+- [x] Review the new passage surfaces, character materials and practical lighting in close and wide gameplay views.
+- [x] Verify orbit, configurable follow distance, walls and ceilings, contact and recovery, opposition, visible drops, pickup interruption and equipment timing.
 - [ ] Refine the integrated encounter using successive recorded runs. Profile 1080p, replay both entries and escape routes, export, inspect and publish the tested Mac build.

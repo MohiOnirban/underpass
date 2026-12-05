@@ -2,6 +2,22 @@
 
 ## 2.0.0 RC2 combat regression
 
+At 12:16 CST (Asia/Shanghai) on 2026-12-05, all nine routes passed **1,314 assertions** on the signed Mac app’s 214,677,088-byte PCK, SHA-256 `04da5d1d647ce18d660547310cad58319d4d835c0822feb36741164b8e508a5d`. The runner exited successfully with clean engine logs. Godot 4.7.2 loaded the app’s actual game resources and the external driver, with an isolated profile per route. Reproduce with `sh tests/combat_routes.sh build/combat-rc2/UNDERPASS.app`. Use `sh tests/combat_routes.sh` to test the source. The runner saved the logs in `underpass-combat.RXkMTC`.
+
+| RC2 input route | Checks | Packaged outcome |
+| --- | ---: | --- |
+| Crossing | 418 | Boarded at 184.82 s with 44.5 health and two opponents active. Nineteen descended, sixteen reached the tunnel floor. |
+| Wall and stairs | 469 | Boarded at 185.32 s after facing twenty-two opponents. Took seven hits, blocked three and countered twenty. |
+| Unarmed survival | 39 | Boarded at 188.35 s with 39.4 health and three live pursuers. |
+| Defeat and retry | 82 | Seven hits caused defeat at 26.27 s. Retry restored an unarmed civilian. Tested pause, settings and keyboard navigation. |
+| Interrupted pickup | 45 | A hit left the knife on the floor at 27.33 s. The next reach acquired it exactly once at 28.28 s. |
+| Ferry call | 23 | Reaching the north call point and pressing E advanced arrival by 16 s. Repeating E preserved that schedule. |
+| Equipment | 148 | Verified both physical drops, pickup, hand poses, stow/switch and ground clearance. |
+| Pickup at outer range | 77 | From 1.23 m away, E caused a 0.55 m physical step to the handle and one transfer. |
+| Camera distance and low orbit | 13 | The wheel changed the clear boom from 3.384 to 6.307 m. The wall compressed it to 0.554 m. The lowest lens was 0.295 m above the player’s feet, with zero lens overlaps in 145 ticks and zero blocked sightlines in 103 samples. |
+
+The wall route used 30 fixed process frames/s and the others used 60, all with 60 Hz physics. The earliest opponent contact observed on the central and wall routes was 0.300 s after that fighter’s own windup cue. The maximum number of simultaneous attackers was one. The two opening unarmed contacts also placed a hand or finger joint inside the opponent’s capsule on the contact frame.
+
 The current input harness can be run against both releases. `UNDERPASS_ROUTES=encounter sh tests/combat_routes.sh build/combat-rc1/UNDERPASS.app` loads the published RC1 game resources. The `equipment` route in the RC2 suite continues through the first two groups so it can observe the first knife and baton. It snapshots the defeated actor’s held mesh immediately before the director creates the free body. At acquisition it measures the distance between the floor handle and the civilian’s palm on the ownership signal and again after the physics step finishes. It also checks the held mesh’s orientation, the visible equipment on the body, and the fit of each dropped mesh inside its collider.
 
 The RC1 opening knife appeared 0.7045 m and 79.04° from its last held pose. During pickup, the civilian’s palm was 0.3031 m from the handle at ownership transfer. At the end of that step the visible knife had moved 0.2917 m and rotated 136.14° from its floor pose. The first-encounter input produced these measurements on 2026-12-05 CST (Asia/Shanghai), using the RC1 PCK with SHA-256 `3283711aec094ee2170b9ae3ff6e0cf0951f3f05b84c9e2a229b930b794b2fca`.
@@ -9,6 +25,12 @@ The RC1 opening knife appeared 0.7045 m and 79.04° from its last held pose. Dur
 The same published RC1 pack passed the six original route scenarios and the instrumented opening, 1,199 assertions in all. The central and wall routes boarded in 194.45 and 186.60 s respectively. The runner recognizes this exact PCK by its hash and repeats its seven baseline routes. Logs from the rerun are in `underpass-combat.rmf9sz`.
 
 The `camera` route sends real mouse-wheel input at the south landing, reads the saved setting, and measures the distance to the camera. It then descends the stairs and sweeps the low camera beside the east wall. A 0.10 m radius sphere checks the camera volume on all 145 orbit ticks. The main routes also raycast from the player's pivot and project the player's head and feet into the camera when there is room. Each incoming contact must follow the individual opponent’s own windup cue. The runner gives each route a fresh profile under a newly created temporary evidence directory.
+
+### Pickup grounding
+
+A frame-by-frame review of the opening pickup prompted a second test. It applies the live skeleton and inverse bind transforms to all 1,952 vertices of the imported civilian boots and raycasts the tile beneath each toe. An intermediate source build put the right knee 25.1 cm below the floor with the knife and 30.7 cm below with the baton. The knee spent 0.20 and 0.22 s more than 3 cm below the tile respectively. Checking just the toe joints understated the problem. A first revision grounded both shoes but left a 10–12 cm gap between palm and handle.
+
+The corrected source and final PCK each produced 37–38 samples per reach at 60 Hz. At their lowest point the visible soles stayed 2.5 mm above the tile for the knife and 3.0 mm above it for the baton. The right knee stayed at least 16.8 and 14.3 cm above the floor respectively. At the end of the transfer step the models were 13.8 mm and 0.7 mm from their floor handles, with rotation changes of 0.00° and 0.17°. In the outer-range reach the lowest sole stayed 2.5 mm above the floor and the model transferred within 16.2 mm and 0.06°. At release, both drops began at the previous held model’s pose within 0.1 mm and 0.01°. [All three packaged reach traces, in metres](evidence/combat-refinement/pickup-clearance.csv)
 
 ### Story preservation
 
