@@ -1,6 +1,19 @@
 # UNDERPASS combat cast
 
-The three GLBs embed the fitted mesh, CC0 source textures, material derivatives, a 53-bone rig, retargeted locomotion capture and original combat animations. The MakeHuman CC0 anatomy, garment and hair sources are credited to MakeHuman Community and contributors, including Data Collection AB, Joel Palmius and Jonas Hauquier. Kasper Olesen's preprocessed CharacterCreator output applies CC0 1.0 to the derived asset data. The scripts in the rebuild instructions are part of UNDERPASS. [MakeHuman system assets and license index](https://www.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) · [CharacterCreator output license and exact source table](https://github.com/kblood/CharacterCreator/blob/852e48f316b90a0937234886630e4fb4cdfd1f78/LICENSE-NOTES.md) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+The playable civilian uses a new Vitruvian-derived head, Blender Studio scanned hands, fitted original clothing and the established gameplay skeleton. The mesh builders each export a skinned component in the same rest coordinates. Blender combines these components, keeps the source motion and corrects inverse binds for the imported bone rolls. [Head and hair](../hero_art/head/SOURCES.md) · [Hands](../hero_art/body/LICENSES.md) · [Outfit](../hero_art/tailoring/SOURCES.md) · [Motion](../hero_art/performance/LICENSES.md) · [Assembly script](../../tools/characters/assemble_protagonist.py)
+
+After building the three parts and motion donor using those recipes, assemble the playable GLB with Blender.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python tools/characters/assemble_protagonist.py -- \
+  --reference /path/to/sidestep-donor.glb \
+  --components /path/to/hero_head.glb /path/to/hero_body.glb /path/to/outfit.glb \
+  --output /path/to/civilian.glb
+```
+
+## RC2 cast and original skeleton
+
+The three RC2 GLBs embed the fitted mesh, CC0 source textures, material derivatives, a 53-bone rig, retargeted locomotion capture and original combat animations. The MakeHuman CC0 anatomy, garment and hair sources are credited to MakeHuman Community and contributors, including Data Collection AB, Joel Palmius and Jonas Hauquier. Kasper Olesen's preprocessed CharacterCreator output applies CC0 1.0 to the derived asset data. The scripts in the rebuild instructions are part of UNDERPASS. [MakeHuman system assets and license index](https://www.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) · [CharacterCreator output license and exact source table](https://github.com/kblood/CharacterCreator/blob/852e48f316b90a0937234886630e4fb4cdfd1f78/LICENSE-NOTES.md) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 | Embedded component | Exact input and changes |
 | --- | --- |

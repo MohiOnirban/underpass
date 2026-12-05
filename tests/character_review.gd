@@ -48,6 +48,7 @@ func study() -> void:
 	key(KEY_W, true)
 	for tick in 580:
 		if player.global_position.z < 15.5: break
+		aim_yaw(0)
 		await frames(1)
 	await frames(17)
 	await still("07-gameplay-walk")

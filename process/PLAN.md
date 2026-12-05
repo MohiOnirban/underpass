@@ -44,7 +44,8 @@ Release verified 2026-12-05 13:13 CST (Asia/Shanghai). [RC2 downloads and films]
 ## Protagonist replacement · 2026-12-05 13:08 CST (Asia/Shanghai)
 
 - [x] Store and inspect the six supplied sheets. Use sheet 02 for proportions, 03 for clothing construction, 04 for the face, and 05 for motion.
-- [ ] Replace the civilian's visible head, hair, anatomy, hands, clothes, boots and satchel. Record the source and redistribution terms of each component.
-- [ ] Fit the new surfaces to the active game skeleton. Verify expressions, wrist contact, sole clearance, camera framing and captured motion inside the actual crossing.
+- [x] Replace the civilian's visible head, hair, anatomy, hands, clothes, boots and satchel. Record the source and redistribution terms of each component.
+- [x] Fit the new surfaces to the active game skeleton. Verify expressions, wrist contact, sole clearance, camera framing and captured motion inside the actual crossing.
 - [ ] Review the independent playable candidate beside RC2 and the sheets. Publish footage and a separate Mac build once its input and visual checks pass.
-- [ ] Assess the two enemy replacements after the protagonist's visual and movement review.
+- [x] Review the protagonist in motion before starting the two opponent replacements.
+- [ ] Fit and photograph the standard and heavy opponents, check their grips and performance, and replay the full encounter on the exported game.

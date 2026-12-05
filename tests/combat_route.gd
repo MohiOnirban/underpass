@@ -2,6 +2,7 @@ extends Node
 ## Walks the configured shipping scene using physical keys, mouse events and GUI clicks.
 ## The director and actors are observed but never commanded by this driver.
 
+const REPLAY_DEVICE := 42
 const HANDOFF_ROUTES := ["encounter","equipment","edge-pickup"]
 
 var game
@@ -54,6 +55,12 @@ var shortest_heavy_warning := INF
 func _opponent_cue(kind: String, _at: Vector3, who: CharacterBody3D) -> void:
 	if kind == "windup":
 		opponent_windups[who.get_instance_id()] = [Engine.get_physics_frames(), who.get("action")]
+
+# Desktop pointer motion can arrive while the app captures the mouse. Keep the
+# route's generated motion independent of the desktop when recording a test.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.device != REPLAY_DEVICE:
+		get_viewport().set_input_as_handled()
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -126,6 +133,7 @@ func aim_yaw(target_yaw: float, turn_limit := 0.13) -> void:
 	var rotation_needed := clampf(angle_difference(player.yaw, target_yaw), -turn_limit, turn_limit)
 	if absf(rotation_needed) < 0.0004: return
 	var event := InputEventMouseMotion.new()
+	event.device = REPLAY_DEVICE
 	event.screen_relative = Vector2(-rotation_needed / (player.MOUSE_RADIANS * player.sensitivity), 0)
 	event.relative = event.screen_relative
 	get_viewport().push_input(event, true)
@@ -164,6 +172,7 @@ func gui_click(labels: Array) -> void:
 			await frames(2)
 			return
 		var motion := InputEventMouseMotion.new()
+		motion.device = REPLAY_DEVICE
 		motion.position = point
 		get_viewport().push_input(motion, true)
 		for down: bool in [true, false]:
@@ -801,6 +810,7 @@ func camera_distance_route() -> void:
 	await walk(Vector3(0.65, 0, 14.6), 0.28, true)
 	await walk(Vector3(4.10, 0, 14.6), 0.20)
 	var motion := InputEventMouseMotion.new()
+	motion.device = REPLAY_DEVICE
 	motion.screen_relative.y = -450
 	motion.relative = motion.screen_relative
 	get_viewport().push_input(motion, true)

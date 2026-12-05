@@ -17,6 +17,8 @@ var ground_height := INF
 var probe_shape := PhysicsShapeQueryParameters3D.new()
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	var folder := OS.get_environment("UNDERPASS_DATA_DIR")
 	if folder.is_empty():
 		push_error("Supply an isolated UNDERPASS_DATA_DIR for this study.")
@@ -48,6 +50,7 @@ func study() -> void:
 	key(KEY_W, true)
 	for _tick in 550:
 		if player.position.z < 15.6: break
+		aim_yaw(0)
 		await frames(1)
 	check(player.position.y < 0.2,"Begin the walk comparison on the flat passage floor")
 	phase = "walk"
@@ -107,6 +110,7 @@ func study() -> void:
 
 func pitch_input(amount: float) -> void:
 	var event := InputEventMouseMotion.new()
+	event.device = REPLAY_DEVICE
 	event.screen_relative.y = amount
 	event.relative = event.screen_relative
 	get_viewport().push_input(event,true)

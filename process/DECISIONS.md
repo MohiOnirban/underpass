@@ -36,3 +36,7 @@ The user's character-sheet review supersedes the RC2 cast as the artistic target
 ## 2026-12-05 13:13 CST (Asia/Shanghai)
 
 Use the six enemy sheets for the existing standard and heavy fighters after the protagonist review. Their clothing and faces can share the new production method. The veteran comparison provides visual context. The requested model assignment is GPT-6.2 Astra High for the lead and GPT-6.2 Sol High for specialists.
+
+## 2026-12-05 13:50 CST (Asia/Shanghai)
+
+Keep the new protagonist's visible anatomy, 3D garments and captured lateral steps on the established gameplay bones. Use the same daylight and movement review on future replacements. The enemy comparator supplies two playable silhouettes, with lighter field layers for standard and a wider padded vest for heavy. The veteran remains an art reference. Preserve normal keyboard and mouse controls while isolating replay input in the test driver.
