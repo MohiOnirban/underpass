@@ -57,3 +57,7 @@ The first playable combat checkpoint is on GitHub at d0f3a96. Fresh native close
 
 ## 2026-12-05 08:09 CST (Asia/Shanghai)
 Verified all six input routes with 981 assertions on the first Mac PCK, recorded the entire 194.45-second route with stereo audio, and regression-tested both original story endings. The render prompted a wider near-combat camera so an opponent's hands remain visible over the civilian's shoulder. The final cast has individual facial details, fitted grips and 33 motions per role. An isolated movie exposed live audio buffers retained during immediate shutdown. Waiting for the mixer before quitting resolved the ObjectDB/stream diagnostics in the actual Quit test. Re-exported the app and verified its signature. Final package hash and reproduction commands are in HANDOFF.md.
+
+
+## 2026-12-05 08:16 CST (Asia/Shanghai)
+The final signed PCK passed all 981 input checks. Its full graphical crossing completed in 179.92 s with 3 fighters still active. Recorded all 5,429 rendered frames and stereo audio, inspected the final gangway, first counter, stair fight and picked-up equipment, and confirmed unclipped Settings layouts at 960 × 540 and 1920 × 1080. Final M1 results across four views averaged 51.4–58.8 FPS at default 720p Cinematic and 64.9–74.9 at 1080p Performance with 75% scale. [Test evidence](../TEST_REPORT.md) · [Benchmark](../evidence/combat/performance.md).

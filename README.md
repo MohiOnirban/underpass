@@ -4,6 +4,10 @@ Orrel is under curfew. The last ferry is coming into the north quay. You enter P
 
 UNDERPASS is a compact, offline third-person survival game for keyboard and mouse. Fight for a dropped weapon, make room by dodging, or keep moving until the ferry docks. You can board with fighters still behind you.
 
+![The civilian and two fighters at the south stairs, captured from the packaged Mac game](evidence/combat/stair-encounter.jpg)
+
+[Watch a complete crossing with game audio](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc1/UNDERPASS-2.0.0-rc1-gameplay.mp4)
+
 ## Play on Mac
 
 Download **UNDERPASS-macOS-2.0.0-rc1.zip** from the [combat release](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc1). Extract it, open **UNDERPASS.app**, and choose **Enter the crossing**. The app is ad-hoc signed. If Gatekeeper blocks this unnotarized build after your first launch attempt, use the app-specific **Open Anyway** in **System Settings → Privacy & Security**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
@@ -21,7 +25,7 @@ Descend the south stairs. Hold right click to guard. Guard just before contact a
 | Empty hands / knife / baton | 1 / 2 / 3 |
 | Pause | Esc |
 
-**Settings** offers lighting quality, display size, render scale, frame limit, mouse sensitivity and volume.
+**Settings** offers lighting quality, display size, render scale, frame limit, mouse sensitivity and volume. On the tested Apple M1, the default 1280 × 720 Cinematic setting averaged 51–59 FPS across four scenes. For a 1920 × 1080 window near 60 FPS, choose Performance lighting and 75% render scale. [Measured frame times](evidence/combat/performance.md)
 
 ## Run the source
 

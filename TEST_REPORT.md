@@ -1,5 +1,22 @@
 # UNDERPASS release-candidate testing
 
+
+## 2.0.0 RC1 distribution and rendered inspection
+
+Verified on 2026-12-05 at 08:16 CST (Asia/Shanghai). The Mac archive contains a universal arm64/x86_64 app. It passed ZIP integrity and strict deep code-signature checks, and its own executable launched on the M1. The app is ad-hoc signed, and Gatekeeper’s command-line assessment returned rejected. README.md includes the per-app first-launch option. No Intel run or freshly downloaded quarantined launch was performed.
+
+| Quality gate | Evidence and limits |
+| --- | --- |
+| Movement, camera and environment | Reviewed the full south descent, melee beside the stairs and north boarding from the exported resources. In the first render an opponent’s hands could disappear behind the civilian. The near-combat camera now moves sideways while preserving the collision-tested boom. Surface wear, local reflections and shadows were adjusted after the first corridor capture. [South descent](evidence/combat/south-stair.jpg) · [Two fighters](evidence/combat/stair-encounter.jpg) · [Gangway](evidence/combat/boarding.jpg) |
+| Character art and animation | Three 53-bone rigs have 33 clips per role and 80 embedded image maps in total. Frame inspection led to fitted finger grips, corrected eyes and shirt collars, better coat contrast and a shorter civilian hairstyle. The cast and facial movement retain a visibly stylized finish in close-up. Exact hand or foot contact on every possible slope and strike remains unverified. [First counter](evidence/combat/first-counter.jpg) · [Knife pickup](evidence/combat/knife-pickup.jpg) · [Staged grip detail](evidence/combat/grip-study.jpg) |
+| Combat, AI, physics and equipment | Six final-PCK input routes passed 981 checks. Three approaches boarded the moving ferry’s lowered gangway, including an unarmed evasion route with three active opponents. Interruption, ownership, switching, directional defense, slopes, walls, both entrances, defeat and retry are covered below. [Stair contact](evidence/combat/stair-fight.jpg) |
+| Presentation and sound | The final PCK recording contains 5,429 frames at 1280 × 720 and 30 FPS, and stereo 48 kHz audio from the game mix. Input reached the gangway at 179.92 s with 57.3 health and three pursuers. The PCM capture peaked at −8.8 dBFS. The final frame shows the Northbound ending. The settings screen was rendered and its button bounds checked at actual 960 × 540 and 1920 × 1080 output. [Recording and release](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc1) · [Capture event times](evidence/combat/recording-events.tsv) · [Ending](evidence/combat/northbound.jpg) |
+| Performance and replay | Twenty final-PCK measurements cover five profiles and four views. Native 1080p Cinematic averaged 33.4–40.9 FPS; Performance lighting at 75% 3D scale averaged 64.9–74.9 FPS at the same output size. The independent input runs establish alternative strategies. First-time human enjoyment, preferred difficulty and extended thermal performance are open. [Hardware, percentiles and reproduction](evidence/combat/performance.md) |
+
+The 237,029,035-byte ZIP has SHA-256 `5d4d713b3159d08bd553f0411df330144f48f38309eb7fbd3dedd08cfe8c942e`. The 175,583,715-byte MP4 has SHA-256 `7275f71256850eee79d11cf553a3217a28f1052ae33cfa254bdf064382e994db`. From the repository root, use `sh tools/record_combat.sh build/combat-rc1/UNDERPASS.app crossing /path/to/output` to generate a fresh recording and viewport stills.
+
+The legacy suite also passed 1,166 checks in this checkout across contracts, both story endings, lean rescue and persistence, with isolated save files.
+
 ## Combat crossing · input and physics verification
 
 The independent driver loads the project's configured main scene. It uses the title and retry interfaces, physical key events, left/right mouse inputs and relative camera motion. It reads the production simulation to choose directions and log contacts. Fighter positions, damage, equipment transfers and exit access all come from the shipping gameplay code. The source and exported-PCK runners each create a new temporary directory for their profiles and logs.
@@ -33,7 +50,14 @@ All three routes sampled a clear follow-camera line throughout traversal and esc
 
 ### Final camera and embedded Mac release
 
-At 08:03 CST (Asia/Shanghai) on 2026-12-05, all six routes completed against the PCK embedded in `build/combat-rc1/UNDERPASS.app`. A separate Godot 4.7.2 process loaded each route from a temporary directory and used its own temporary profile. All 981 checks passed with clean engine logs in `underpass-combat.bkhAfO`. The tested PCK contained 190,509,096 bytes and had SHA-256 `363d9360d25788480dde8e32f3eb7822d3b084a700c1e66be37a7ac0434de59b`.
+At 08:12 CST (Asia/Shanghai) on 2026-12-05, all six routes completed against the final re-exported PCK embedded in `build/combat-rc1/UNDERPASS.app`, including the native audio shutdown fix. Each route used a fresh Godot 4.7.2 process, an external driver and its own temporary profile. The six logs in `underpass-combat.QjA8dE` contain 981 passing checks and zero engine or script errors. The preceding camera candidate also passed the same suite in `underpass-combat.bkhAfO`.
+
+| Verified final file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `UNDERPASS-macOS-2.0.0-rc1.zip` | 237,029,035 | `5d4d713b3159d08bd553f0411df330144f48f38309eb7fbd3dedd08cfe8c942e` |
+| `UNDERPASS.app/Contents/Resources/UNDERPASS.pck` | 190,509,672 | `3283711aec094ee2170b9ae3ff6e0cf0951f3f05b84c9e2a229b930b794b2fca` |
+
+The PCK streamed directly from the final ZIP matched the exact bytes tested in the app.
 
 The packaged central route boarded at 194.45 seconds with three active enemies. The packaged wall route boarded at 186.60 seconds with one active enemy, and the movement-only route boarded at 181.80 seconds with all three active. Each escape ended over the ferry's own gangway collider. The settings and defeat run, interrupted pickup and one-time call panel also passed. Separate source runs with the final camera passed the wall route and the central crossing. Repeating the central route at 30 fixed process frames/s for the film reproduced its 60-process-frame result of 194.45 seconds and 30.0 health at the ferry.
 
