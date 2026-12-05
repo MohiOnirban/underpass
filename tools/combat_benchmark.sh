@@ -2,7 +2,7 @@
 # Sequential Forward+ Metal measurements with fresh per-profile settings.
 set -eu
 if [ "$#" -gt 3 ]; then
-    echo "Usage: sh tools/combat_benchmark.sh [source|/path/to/UNDERPASS.app] [output-directory] [performance-1080p|high-100|high-720]" >&2
+    echo "Usage: sh tools/combat_benchmark.sh [source|/path/to/UNDERPASS.app] [output-directory] [performance-1080p|profile]" >&2
     exit 2
 fi
 profiles="high-100 low-100 high-75 low-75"
@@ -10,13 +10,13 @@ resolution=1920x1080
 case "${3:-}" in
     '') ;;
     performance-1080p) profiles="low-75 low-100" ;;
-    high-100) profiles=high-100 ;;
+    high-100|high-75|low-100|low-75|low-60|low-50) profiles=$3 ;;
     high-720)
         profiles=high-720
         resolution=1280x720
         ;;
     *)
-        echo "Expected performance-1080p, high-100 or high-720, got $3" >&2
+        echo "Expected performance-1080p, high-100, high-75, high-720, low-100, low-75, low-60 or low-50, got $3" >&2
         exit 2
         ;;
 esac
@@ -50,11 +50,13 @@ for profile in $profiles; do
     case "$profile" in
         *-100|*-720) scale=1.0 ;;
         *-75) scale=0.75 ;;
+        *-60) scale=0.60 ;;
+        *-50) scale=0.50 ;;
     esac
     log="$output/$profile.log"
     UNDERPASS_DATA_DIR="$work/$profile" "$engine" "$@" \
         --rendering-method forward_plus --rendering-driver metal --resolution "$resolution" \
-        --disable-vsync --quit-after 20000 --log-file "$log" "$scene" -- "$quality" "$scale" "$resolution"
+        --always-on-top --disable-vsync --quit-after 20000 --log-file "$log" "$scene" -- "$quality" "$scale" "$resolution"
     if grep -E '^SCRIPT ERROR|^ERROR:' "$log"; then exit 1; fi
     test "$(grep -c '^COMBAT_BENCH ' "$log")" -eq 4
 done

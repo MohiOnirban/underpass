@@ -35,6 +35,7 @@ func _ready() -> void:
 	if scale_3d < 0.5 or scale_3d > 1.0 or expected_size == Vector2i.ZERO or DisplayServer.get_name() == "headless":
 		_abort("The benchmark requires a real 1920x1080 or 1280x720 window and a 0.5–1.0 render scale.")
 		return
+	print("COMBAT_BENCH_PROGRESS loading crossing")
 	var scene := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
 	if scene == null or scene.resource_path != "res://core/combat.tscn":
 		_abort("The configured default scene is not the combat crossing.")
@@ -52,12 +53,15 @@ func _abort(message: String) -> void:
 func _measure() -> void:
 	game.change_option("quality", profile == "high")
 	game.change_option("scale", scale_3d)
+	get_window().grab_focus()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var viewport := get_viewport()
 	# Let the native window and its canvas stretch finish responding to startup events.
+	print("COMBAT_BENCH_PROGRESS waiting for first window frames, drawable=", DisplayServer.window_can_draw())
 	for frame in 12:
 		await RenderingServer.frame_post_draw
+	print("COMBAT_BENCH_PROGRESS reading viewport size")
 	var readback := viewport.get_texture().get_image()
 	var texture_size := readback.get_size() if readback != null else Vector2i.ZERO
 	readback = null
@@ -67,6 +71,7 @@ func _measure() -> void:
 	var viewport_rid := viewport.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport_rid, true)
 	for next_view in LIVE_OPPONENTS:
+		print("COMBAT_BENCH_PROGRESS staging ", next_view)
 		_stage(next_view)
 		var started := Time.get_ticks_usec()
 		while Time.get_ticks_usec() - started < WARMUP_USEC:

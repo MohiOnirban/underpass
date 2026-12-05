@@ -36,6 +36,33 @@ The corrected source and final PCK each produced 37–38 samples per reach at 60
 
 At 11:46 CST (Asia/Shanghai) on 2026-12-05, Godot 4.7.2 completed 1,251 checks on an isolated copy of the RC2 source. Two fresh games completed the seven chapters, one leaving with Mara and the other rescuing Ivo. A third run rescued Ivo from an unprepared checkpoint. Separate engine processes continued the new save and the original story RC1 chapter-seven checkpoint (SHA-256 `337923f1560d5f6e8f5ab1ed97f61a9f79eefb8edfe2967883751c79ad787794`). The import, launch, contracts and all five gameplay logs passed the runner’s engine-error check. Reproduce with `sh tests/run.sh /path/to/original-QA-profile/chapter.cfg`. The recorded run used evidence directory `underpass-qa.AwSi72`.
 
+### Final Mac recording and movement comparison
+
+The visual comparison used the same three viewpoints in the preserved story release, the first combat release and the revised passage. The new 2K tile maps, wear, practical lights and stair daylight make the crossing easier to read from both ends. Separate character studies caught a misplaced sling and exposed scalp before the outfits were accepted in gameplay. [Passage across three builds](evidence/combat-refinement/passage-comparison.jpg) · [Garment fitting, before the final hair pass](evidence/combat-refinement/wardrobe.jpg) · [Standard fighter's final crop](evidence/combat-refinement/standard-hair.jpg)
+
+The 3:03.600 crossing uses the frozen PCK and an automated keyboard/mouse player in the native Metal renderer. It entered at the south stairs, countered unarmed, collected and used the knife and baton, and boarded at 182.57 s with 40.6 health and two pursuers. The 474 checks in this run are separate from the nine-route regression total. The 5,508-frame movie is 1280 × 720 at 30 FPS with stereo 48 kHz game audio. The decoded mix peaked at −8.5 dBFS. The first recording paused before the exit. A fresh recording completed after the capture window was set to ignore desktop focus. [Full crossing](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-2.0.0-rc2-gameplay.mp4) · [Recorded events and game times](evidence/combat-refinement/recording-events.tsv)
+
+Review included the south descent, first parry and counter, both pickups, wall-side combat, north stairs and boarding. The pickup now reads as a crouch and recovery. At tight rear angles the civilian's body can briefly conceal the small handle. Character faces retain a stylized finish in close-up. [Counter into pickup](evidence/combat-refinement/counter-to-pickup.jpg) · [South descent](evidence/combat-refinement/south-descent.jpg) · [First counter](evidence/combat-refinement/first-counter.jpg) · [Two opponents](evidence/combat-refinement/south-stair-encounter.jpg) · [North stairs](evidence/combat-refinement/north-stair.jpg) · [Boarding](evidence/combat-refinement/boarding.jpg)
+
+The 60 FPS movement film from the extracted app pack has 1,249 frames (20.817 s). It includes a walk into sprint, release to stop, direction reversals, low-ceiling and wall-side orbit, and changing the camera distance. All 1,198 sampled physics ticks showed the player's head and feet with a clear camera sphere and sightline. The separate low-orbit test above covers close wall compression. The table shows lower-ankle travel during the supporting part of each stride, including heel roll. A negative correlation means the arm and leg on a given side swing in opposite directions. [Movement film](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-2.0.0-rc2-movement.mp4) · [Sampled frames](evidence/combat-refinement/motion-study.jpg) · [RC1 trace](evidence/combat-refinement/motion-rc1.csv.gz) · [RC2 trace](evidence/combat-refinement/motion-rc2.csv.gz)
+
+| Gait and package | Body speed | Arm/leg correlation | Median supporting ankle speed |
+| --- | ---: | ---: | ---: |
+| RC1 walk | 3.05 m/s | −0.152 | 0.37 m/s |
+| RC2 walk | 1.80 m/s | −0.960 | 0.07 m/s |
+| RC1 sprint | 4.60 m/s | +0.462 | 1.42 m/s |
+| RC2 sprint | 4.60 m/s | −0.893 | 0.81 m/s |
+
+### Mac distribution
+
+The ZIP passed an integrity test. Extracting it with `ditto` produced an ad-hoc signed arm64/x86_64 application that passed `codesign --verify --deep --strict`. Its own executable launched on Apple M1 and exited cleanly. The HUD check on the extracted PCK found all settings buttons and all four sliders inside both the actual 960 × 540 and 1920 × 1080 viewports. The release remains unnotarized. Intel execution, installation under a fresh macOS quarantine, extended thermal behavior and first-time human play are unverified. Native Metal still emits the previously isolated reflection-probe texture warning on exit. [Frame times and hardware](evidence/combat-refinement/performance.md) · [Reference pack acceptance criteria](art_direction/combat/QUALITY_GATE.md)
+
+| RC2 download | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Mac ZIP | 257,330,685 | `d7224d8f273ebbf76208e00e6c96337716cdebed1eccc380477b38af7c80c9bb` |
+| Complete crossing | 229,975,589 | `07d61029f2ac4aadecdef527bedf8a2f0169728ff50ecec0bfe1ae05d9be0865` |
+| Movement study | 32,395,430 | `811900f6c520cab718161e189c935bbd7a60011a1cbd5ee1e020b807d00df0df` |
+
 ## 2.0.0 RC1 distribution and rendered inspection
 
 Verified on 2026-12-05 at 08:16 CST (Asia/Shanghai). The Mac archive contains a universal arm64/x86_64 app. It passed ZIP integrity and strict deep code-signature checks, and its own executable launched on the M1. The app is ad-hoc signed, and Gatekeeper’s command-line assessment returned rejected. README.md includes the per-app first-launch option. No Intel run or freshly downloaded quarantined launch was performed.

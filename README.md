@@ -4,19 +4,20 @@ Orrel is under curfew. The last ferry is coming into the north quay. You enter P
 
 UNDERPASS is a compact, offline third-person survival game for keyboard and mouse. Fight for a dropped weapon, make room by dodging, or keep moving until the ferry docks. You can board with fighters still behind you.
 
-![The civilian and two fighters at the south stairs, captured from the packaged Mac game](evidence/combat/stair-encounter.jpg)
+![Two fighters descend the south stairs as the civilian turns to face them, captured in the Mac build](evidence/combat-refinement/south-stair-encounter.jpg)
 
-[Watch a complete crossing with game audio](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc1/UNDERPASS-2.0.0-rc1-gameplay.mp4)
+[Watch a full crossing with game audio](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-2.0.0-rc2-gameplay.mp4) · [Watch the 60 FPS movement study](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-2.0.0-rc2-movement.mp4)
 
 ## Play on Mac
 
-Download **UNDERPASS-macOS-2.0.0-rc1.zip** from the [combat release](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc1). Extract it, open **UNDERPASS.app**, and choose **Enter the crossing**. The app is ad-hoc signed. If Gatekeeper blocks this unnotarized build after your first launch attempt, use the app-specific **Open Anyway** in **System Settings → Privacy & Security**. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
+Download the Mac ZIP, extract it, open **UNDERPASS.app**, and choose **Enter the crossing**. The build is ad-hoc signed. If macOS blocks the first launch, use the app-specific **Open Anyway** in **System Settings → Privacy & Security**. [Download RC2 for Mac](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-macOS-2.0.0-rc2.zip) · [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
 Descend the south stairs. Hold right click to guard. Guard just before contact and strike while your opponent recoils for a counter. Press **E** near a fallen weapon to take it. Listen for the ferry horns and head up the north stairs when the boarding lights come on. The crossing has a fast retry and stores display, sound and control settings locally.
 
 | Action | Control |
 | --- | --- |
-| Move and look | WASD or arrows, mouse |
+| Walk and look | WASD or arrows, mouse |
+| Adjust camera distance | Mouse wheel |
 | Sprint | Shift |
 | Strike / heavy strike | Left click / Q |
 | Guard / parry | Hold right click / press it just before contact |
@@ -25,7 +26,7 @@ Descend the south stairs. Hold right click to guard. Guard just before contact a
 | Empty hands / knife / baton | 1 / 2 / 3 |
 | Pause | Esc |
 
-**Settings** offers lighting quality, display size, render scale, frame limit, mouse sensitivity and volume. On the tested Apple M1, the default 1280 × 720 Cinematic setting averaged 51–59 FPS across four scenes. For a 1920 × 1080 window near 60 FPS, choose Performance lighting and 75% render scale. [Measured frame times](evidence/combat/performance.md)
+**Settings** offers lighting quality, display size, render scale, frame limit, camera distance, mouse sensitivity and volume. The default is 1280 × 720 Cinematic. For a steadier picture on the tested M1, choose **1920 × 1080, Performance, 100% scale and a 30 FPS cap**. For faster response, try **60% render scale and a 60 FPS cap**. At that scale the uncapped late fight averaged 58 FPS on the M1. The camera extends from 3.25 to 6.25 m where the tunnel allows. Display presets reach 2560 × 1440 and 3840 × 2160 on compatible displays. [Measured Apple M1 frame times](evidence/combat-refinement/performance.md)
 
 ## Run the source
 

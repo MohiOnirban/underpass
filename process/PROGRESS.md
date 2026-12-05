@@ -77,3 +77,11 @@ The first integrated checkpoint is b86ce91 on GitHub. Native encounter footage l
 ## 2026-12-05 12:24 CST (Asia/Shanghai)
 
 Froze the universal RC2 package after the crouch, handoff and garment fixes. The extracted ZIP passed strict signature verification and the embedded PCK matched the tested export byte for byte. Independent QA ran all nine combat routes on that PCK, including three successful boardings with active pursuers. The full recording was interrupted at a pause on its first attempt. Added a capture-only window flag to keep desktop input out of the recording and started a fresh run. [QA results and source-only story check](../TEST_REPORT.md)
+
+## 2026-12-05 12:37 CST (Asia/Shanghai)
+
+The Mac ZIP launched after extraction. Its movie completed the crossing at 182.57 s with two opponents still pursuing. The 60 FPS movement run kept the entire body in frame across 1,198 measured ticks. The standalone menu and four settings sliders fit both 960 × 540 and 1920 × 1080. Code, character finishes and the nine-route QA gate are on GitHub at 2a2a7fd. The initial final-package 1080p Performance profile missed a 16.67 ms p95 at 75% 3D scale. Additional presets and the lower-scale fallback are being measured. [Gameplay evidence](../TEST_REPORT.md#final-mac-recording-and-movement-comparison) · [Performance figures](../evidence/combat-refinement/performance.md)
+
+## 2026-12-05 12:48 CST (Asia/Shanghai)
+
+Measured the frozen game at native 720p Cinematic, native 1080p Cinematic and Performance, and scaled 1080p Performance. Default 720p averaged 45.0–62.6 FPS across four views. At native 1080p, Performance kept p99 at or below 33.11 ms across all four scenes. The 60%-scale late fight averaged 58.2 FPS. Added the fixed-camera Git comparison, gait traces, both release films' checksums, packaged screenshots and per-event timing to the test record. [Release evidence](../TEST_REPORT.md#final-mac-recording-and-movement-comparison) · [Benchmark conditions](../evidence/combat-refinement/performance.md)

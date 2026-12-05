@@ -24,3 +24,7 @@ Keep v2.0.0-rc1 as the reproducible combat baseline and v1.1.0-rc1 as the earlie
 ## 2026-12-05 12:20 CST (Asia/Shanghai)
 
 Keep the captured 1.8 m/s walk and 4.6 m/s sprint. A stride test now compares planted ankle travel and opposing arm swing with the tagged build. Frame review exposed floor penetration the first pickup test missed. The regression now skins the boot vertices against the live bones and checks the floor, knees and hand in the same reach. An item just outside arm's length triggers a short physical approach step. Keep the full shadow setup after a selective-caster trial reduced draw submissions without a repeatable frame-time gain.
+
+## 2026-12-05 12:48 CST (Asia/Shanghai)
+
+Keep lighting and resolution independently selectable. Document native 1080p Performance with a 30 FPS cap as the measured fidelity option for M1. Report averages and frame-time percentiles together when discussing the faster scaled options. Use the Mac ZIP's content hash and real input recordings to identify the accepted build.
