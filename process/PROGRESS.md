@@ -109,3 +109,7 @@ The protagonist checkpoint reached GitHub at `52ea03a`. Integrated both replacem
 ## 2026-12-05 14:50 CST (Asia/Shanghai)
 
 Built the complete crossing for Windows x86-64 and universal macOS with the owner's Remy as the playable civilian. Adapted all 73 supplied captures for the three cast roles, including lighter and heavier reactions, defeat and held equipment. The measured knife strike now intersects the opponent capsule. A full input replay reached the ferry on each packaged game data file. Recorded Remy in the exported opening with stereo game audio. [Release tests](../TEST_REPORT.md#remy-combat-release-rc3) · [Motion inventory](../evidence/cast-review/supplied-motions.tsv)
+
+## 2026-12-05 14:59 CST (Asia/Shanghai)
+
+Published both playable ZIPs and the opening film at tag v2.0.0-rc3, commit `3d5addf`. All three GitHub file sizes and SHA-256 receipts matched local artifacts. Verified the first and last 64 KiB of each public download. A native Windows runner extracted the actual public ZIP, started the game headlessly, and replayed the full crossing against the included PCK. The late M1 fight averaged 56.1 FPS at 720p Cinematic and 69.4 FPS at 1080p output with Performance lighting and 75% 3D scale. [Windows QA](https://github.com/MohiOnirban/underpass/actions/runs/47491575393) · [Release](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc3)

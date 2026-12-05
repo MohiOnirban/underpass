@@ -56,4 +56,4 @@ Release verified 2026-12-05 13:13 CST (Asia/Shanghai). [RC2 downloads and films]
 - [x] Render both new opponents under the same street daylight and assemble all three roles with the existing game rig.
 - [x] Inspect and adapt the full local motion intake, validate root motion, feet, grips, hit timing, turn and fall transitions, and repeat the native comparison.
 - [x] Export both standalone games, record the Remy opening, and run the nine physical routes on the Mac pack.
-- [ ] Verify public download receipts, Windows native launch and the final Mac frame-time sample. See TEST_REPORT.md for platform coverage.
+- [x] Verify all three public downloads, Windows native executable startup and full input crossing on a Windows runner, plus final M1 frame-time samples at 720p and 1080p output. [Release evidence](../TEST_REPORT.md#remy-combat-release-rc3)
