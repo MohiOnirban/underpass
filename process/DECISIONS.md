@@ -44,3 +44,7 @@ Keep the new protagonist's visible anatomy, 3D garments and captured lateral ste
 ## 2026-12-05 14:12 CST (Asia/Shanghai)
 
 Embed locally supplied, role-retargeted Mixamo motion in the finished game pack. Publish the rigged base cast and rebuild recipes in Git. Preserve the original appearance, skeleton and player-controlled world movement. Compare visual contacts against the actual opponent shape and align the active window with the visible foot, hand or held object.
+
+## 2026-12-05 14:50 CST (Asia/Shanghai)
+
+Use the complete textured Remy from the owner's Bencao (1).fbx for the released protagonist. Retain the sheet-based civilian as the buildable source fallback. A single skinned FBX supplies the mesh; compatible motion-only FBXs can drive that same rig. Keep the motion and skin source files private. Ship the fitted character and three role-specific animation libraries embedded in both offline games. Prioritize delivery of the complete crossing on Windows and Mac within the owner's remaining usage. [License and build recipe](../actors/hero_art/remy/SOURCES.md)

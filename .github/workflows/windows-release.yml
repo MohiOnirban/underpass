@@ -1,0 +1,51 @@
+name: Play the Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published UNDERPASS release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - name: Extract and exercise the published game
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$') { throw 'Invalid release tag' }
+          $repo = $env:GITHUB_REPOSITORY
+          $zip = "UNDERPASS-Windows-x86_64-$($env:TAG.Substring(1)).zip"
+          gh release download $env:TAG --repo $repo -p $zip
+          if ($LASTEXITCODE) { throw 'Release download failed' }
+          Expand-Archive -Path $zip -DestinationPath game
+          $exe = (Get-ChildItem game -Recurse -Filter UNDERPASS.exe | Select-Object -First 1).FullName
+          if (!$exe) { throw 'Missing Windows executable' }
+          $folder = Split-Path $exe
+          $pack = Join-Path $folder 'UNDERPASS.pck'
+          $env:UNDERPASS_DATA_DIR = Join-Path $env:RUNNER_TEMP 'underpass-profile'
+          New-Item $env:UNDERPASS_DATA_DIR -ItemType Directory -Force | Out-Null
+          $log = Join-Path $env:RUNNER_TEMP 'underpass.log'
+          $p = Start-Process $exe -WorkingDirectory $folder -ArgumentList "--headless --quit-after 45 --log-file `"$log`"" -PassThru -Wait
+          if ($p.ExitCode -or !(Test-Path $log) -or (Select-String $log -Pattern '^ERROR:|SCRIPT ERROR:')) { throw 'Title launch failed' }
+          $editorZip = 'Godot_v4.7.2-stable_win64.exe.zip'
+          gh release download 4.7.2-stable --repo godotengine/godot-builds -p $editorZip
+          if ($LASTEXITCODE -or (Get-FileHash $editorZip).Hash -ne '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953') { throw 'Godot QA tool download failed' }
+          Expand-Archive -Path $editorZip -DestinationPath engine
+          $engine = (Get-ChildItem engine -Recurse -Filter '*win64.exe' | Select-Object -First 1).FullName
+          $tests = Join-Path $env:RUNNER_TEMP 'underpass-input'
+          New-Item $tests -ItemType Directory -Force | Out-Null
+          foreach ($file in 'combat_route.gd','combat_route.tscn') {
+            Invoke-WebRequest "https://raw.githubusercontent.com/$repo/$env:TAG/tests/$file" -OutFile (Join-Path $tests $file)
+          }
+          $scene = (Join-Path $tests 'combat_route.tscn').Replace('\','/')
+          $p = Start-Process $engine -WorkingDirectory $tests -ArgumentList "--main-pack `"$pack`" --headless --fixed-fps 60 --quit-after 30000 --log-file `"$log`" `"$scene`" -- crossing" -PassThru -Wait
+          Get-Content $log | Select-Object -Last 12
+          if ($p.ExitCode -or !(Select-String $log -Pattern '^PASS crossing ') -or (Select-String $log -Pattern '^ERROR:|SCRIPT ERROR:')) { throw 'Windows crossing failed' }

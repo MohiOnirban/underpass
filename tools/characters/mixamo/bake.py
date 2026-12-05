@@ -18,6 +18,7 @@ from combat_reanimate import BLENDER_TO_GLTF, add_samples, node_matrix
 from glb import accessor, read_glb, write_glb
 from plan import ACTIONS
 from source import align_pose, load_take, other_side, sample_pose
+from skin_floor import SkinFloor
 
 ROLES = ("civilian", "standard", "heavy")
 CONTACT_JOINTS = {
@@ -67,7 +68,7 @@ def mapped_frame(plan, phase, name):
     elif name.startswith(("turn", "dodge")):
         knots = ((0.0, plan.start), (0.19, plan.entry), (0.45, plan.peak),
                  (0.70, plan.exit), (1.0, plan.end))
-    elif name.startswith(("idle_", "run_", "side_")) or name == "guard_idle":
+    elif name.startswith(("idle_", "run_", "side_", "walk_")) or name == "guard_idle":
         knots = ((0.0, plan.start), (1.0, plan.end))
     else:
         knots = ((0.0, plan.start), (0.12, plan.entry), (0.32, plan.peak),
@@ -180,6 +181,8 @@ class Skeleton:
             side = "l" if marker.startswith("Left") else "r"
             self.fit_boot_contact(posed, world, side, contact)
             world = self.posed_world(posed)
+        if name == "counter_knife" and contact > 0.0:
+            world = self.step_over_plants(posed, world, contact)
         if "_knife" in name and contact > 0.0:
             self.fit_knife_contact(posed, world, contact)
             world = self.posed_world(posed)
@@ -196,6 +199,18 @@ class Skeleton:
         clipped = Vector((min(0.34, max(-0.34, tip.x)), max(-1.08, tip.y), min(1.38, tip.z)))
         endpoint = world[ankle].translation + amount * (clipped - tip)
         self.fit_chain(posed, world, (thigh, knee, ankle), endpoint)
+
+    def step_over_plants(self, posed, world, amount):
+        # The short inward counter needs more torso travel on the fitted rig.
+        # Keep both captured ankles where they landed as the body closes space.
+        parent = self.parents[self.root]
+        advance = world[parent].to_3x3().inverted() @ Vector((0, -0.10 * amount, 0))
+        posed[self.root].translation += advance
+        stepped = self.posed_world(posed)
+        for side in "lr":
+            leg = tuple(self.joints[f"{bone}_{side}"] for bone in ("thigh", "calf", "foot"))
+            self.fit_chain(posed, stepped, leg, world[leg[-1]].translation)
+        return self.posed_world(posed)
 
     def fit_knife_contact(self, posed, world, amount):
         # combat_visual.gd uses the index-to-pinky axis as the weapon's +Z.
@@ -273,18 +288,20 @@ def source_position(skeleton, take_rest, capture, origin, anchor, name):
     motion = (capture["Hips"].translation - origin) * ratio
     down = name.startswith("down")
     side_limit, forward_limit = (0.53, 0.22) if down else (0.23, 0.29)
-    if name.startswith(("dodge_", "turn_", "run_", "side_")):
+    if name.startswith(("dodge_", "turn_", "run_", "side_", "walk_")):
         side_limit, forward_limit = 0.08, 0.05
     motion.x = min(side_limit, max(-side_limit, motion.x * (0.72 if down else 0.55)))
     motion.y = min(forward_limit, max(-forward_limit, motion.y * (0.78 if down else 0.46)))
     if down:
         motion.z = max(-0.78, motion.z)
-    elif name == "dodge_hop":
+    elif name in ("dodge_hop", "dodge_vault"):
         motion.z = min(0.23, max(-0.24, motion.z))
     return anchor + motion
 
 
-def clip_samples(skeleton, original, times, take, plan, name):
+def clip_samples(skeleton, original, times, take, plan, name, skin_floor):
+    if take.fps != 30 or not 0 <= plan.start <= plan.entry <= plan.peak <= plan.exit <= plan.end < len(take.poses):
+        raise ValueError(f"{name}: invalid frame slice for {plan.file} at {take.fps} Hz")
     yaw = retarget_yaw(take, plan)
     mirrored_rest = align_pose(take.rest, Matrix.Identity(4), plan.mirror)
     calibration = skeleton.calibration(mirrored_rest, yaw)
@@ -312,13 +329,22 @@ def clip_samples(skeleton, original, times, take, plan, name):
         weight = smooth(0.0, 0.20 if plan.marker else 0.10, phase)
         if not down:
             weight *= 1.0 - smooth(0.73, 1.0, phase)
-        position_origin = origin + travel * phase if name.startswith(("run_", "side_")) else origin
+        position_origin = origin + travel * phase if name.startswith(("run_", "side_", "walk_")) else origin
         position = source_position(skeleton, mirrored_rest, capture, position_origin, anchor, name)
         if name == "guard_idle":
             weight = 1.0
         if name == "guard":
             weight *= 0.65
         result = skeleton.fit(ref, capture, calibration, position, weight, name, plan.marker, phase)
+        if down and phase > 0.58:
+            world = skeleton.posed_world(result)
+            heights = skin_floor.heights(world)
+            body = [height for mesh, height in heights.items()
+                    if "satchel" not in mesh.lower() and "webbing" not in mesh.lower()]
+            if body:
+                settle = smooth(0.58, 0.76, phase) * max(-0.09, min(0.12, 0.003 - min(body)))
+                parent = skeleton.parents[skeleton.root]
+                result[skeleton.root].translation += world[parent].to_3x3().inverted() @ Vector((0, 0, settle))
         for bone in LINKS:
             index = skeleton.joints[bone]
             pose = result[index]
@@ -331,7 +357,7 @@ def clip_samples(skeleton, original, times, take, plan, name):
     return samples
 
 
-def convert_clip(doc, buffer, skeleton, clip, take, action):
+def convert_clip(doc, buffer, skeleton, skin_floor, clip, take, action):
     original = defaultdict(dict)
     calendar = clip["samplers"][0]["input"]
     index_by_track = {}
@@ -346,7 +372,7 @@ def convert_clip(doc, buffer, skeleton, clip, take, action):
             raise ValueError(f"{clip['name']} has unsupported skeleton track sampling")
         original[node][path] = accessor(doc, buffer, sampler["output"])
         index_by_track[node, path] = channel["sampler"]
-    samples = clip_samples(skeleton, original, times, take, action, clip["name"])
+    samples = clip_samples(skeleton, original, times, take, action, clip["name"], skin_floor)
     for (node, path), values in samples.items():
         index = index_by_track.get((node, path))
         if index is None:
@@ -362,6 +388,7 @@ def convert_clip(doc, buffer, skeleton, clip, take, action):
 def bake_role(base, destination, takes, actions):
     doc, buffer = read_glb(base)
     skeleton = Skeleton(doc)
+    skin_floor = SkinFloor(doc, buffer) if any(name.startswith("down") for name in actions) else None
     by_name = {clip["name"]: clip for clip in doc["animations"]}
     if len(by_name) != 34:
         raise ValueError(f"{base} must contain the 34 baseline clips")
@@ -373,7 +400,7 @@ def bake_role(base, destination, takes, actions):
             clip = copy.deepcopy(templates[action.template])
             clip["name"] = name
             doc["animations"].append(clip)
-        convert_clip(doc, buffer, skeleton, clip, takes[action.file], action)
+        convert_clip(doc, buffer, skeleton, skin_floor, clip, takes[action.file], action)
     write_glb(destination, doc, buffer)
 
 

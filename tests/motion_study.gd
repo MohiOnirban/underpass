@@ -115,6 +115,16 @@ func pitch_input(amount: float) -> void:
 	event.relative = event.screen_relative
 	get_viewport().push_input(event,true)
 
+func frames(count: int) -> void:
+	for _tick in count:
+		await get_tree().physics_frame
+		# macOS can clear synthetic holds on native window focus changes. The
+		# recorded route still owns those holds and replays their key-down events.
+		for code: Key in held:
+			if code > 0 and held[code] and not Input.is_physical_key_pressed(code):
+				held[code] = false
+				key(code, true)
+
 func _physics_process(_delta: float) -> void:
 	if phase == "finished" or not is_instance_valid(rig) or probes.size() != 4: return
 	var cam: Camera3D = player.camera

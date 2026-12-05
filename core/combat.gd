@@ -227,6 +227,7 @@ func _apply_options() -> void:
 	Run.settings.quality = bool(options.quality)
 	Run.changed.emit()
 	get_viewport().msaa_3d = Viewport.MSAA_2X if options.quality else Viewport.MSAA_DISABLED
+	get_viewport().mesh_lod_threshold = 1.0 if options.quality else 3.0
 	get_viewport().scaling_3d_scale = clampf(float(options.scale),0.5,1.0)
 	if is_instance_valid(player):
 		player.sensitivity = float(options.sensitivity)

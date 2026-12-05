@@ -46,13 +46,14 @@ Release verified 2026-12-05 13:13 CST (Asia/Shanghai). [RC2 downloads and films]
 - [x] Store and inspect the six supplied sheets. Use sheet 02 for proportions, 03 for clothing construction, 04 for the face, and 05 for motion.
 - [x] Replace the civilian's visible head, hair, anatomy, hands, clothes, boots and satchel. Record the source and redistribution terms of each component.
 - [x] Fit the new surfaces to the active game skeleton. Verify expressions, wrist contact, sole clearance, camera framing and captured motion inside the actual crossing.
-- [ ] Review the independent playable candidate beside RC2 and the sheets. Publish footage and a separate Mac build once its input and visual checks pass.
+- [x] Review the replacement beside RC2 and the sheets. Capture the owner-selected Remy in the playable Mac export.
 - [x] Review the protagonist in motion before starting the two opponent replacements.
-- [ ] Fit and photograph the standard and heavy opponents, check their grips and performance, and replay the full encounter on the exported game.
+- [x] Fit and photograph the standard and heavy opponents, check their grips and performance, and replay the full encounter on the exported game.
 
 ## Supplied performance library · 2026-12-05 14:12 CST (Asia/Shanghai)
 
 - [x] Locate the owner's FBXs in the project, retain source locally, and review the game distribution terms.
 - [x] Render both new opponents under the same street daylight and assemble all three roles with the existing game rig.
-- [ ] Inspect and adapt the full local motion intake, validate root motion, feet, grips, hit timing, turn and fall transitions, and repeat the native comparison.
-- [ ] Verify standalone Mac performance and the nine physical routes, then publish the game and footage.
+- [x] Inspect and adapt the full local motion intake, validate root motion, feet, grips, hit timing, turn and fall transitions, and repeat the native comparison.
+- [x] Export both standalone games, record the Remy opening, and run the nine physical routes on the Mac pack.
+- [ ] Verify public download receipts, Windows native launch and the final Mac frame-time sample. See TEST_REPORT.md for platform coverage.

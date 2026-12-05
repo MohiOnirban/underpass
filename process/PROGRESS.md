@@ -105,3 +105,7 @@ Promoted the replacement civilian from the staged crossing into the playable sou
 ## 2026-12-05 14:12 CST (Asia/Shanghai)
 
 The protagonist checkpoint reached GitHub at `52ea03a`. Integrated both replacement opponents, photographed them in street daylight, and checked the opening fight in the existing crossing. The first Mixamo batch imported 33 role-specific actions per fighter. A native side view exposed a knife swing that fell 44 cm short despite a registered hit. The rig and gameplay specialists are correcting it and testing the other actions as sources arrive in the local project folder. [Cast evidence](../TEST_REPORT.md#replacement-opponent-cast)
+
+## 2026-12-05 14:50 CST (Asia/Shanghai)
+
+Built the complete crossing for Windows x86-64 and universal macOS with the owner's Remy as the playable civilian. Adapted all 73 supplied captures for the three cast roles, including lighter and heavier reactions, defeat and held equipment. The measured knife strike now intersects the opponent capsule. A full input replay reached the ferry on each packaged game data file. Recorded Remy in the exported opening with stereo game audio. [Release tests](../TEST_REPORT.md#remy-combat-release-rc3) · [Motion inventory](../evidence/cast-review/supplied-motions.tsv)

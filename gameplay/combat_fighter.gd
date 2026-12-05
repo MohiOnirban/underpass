@@ -132,7 +132,7 @@ func attack_reach(heavy: bool) -> float:
 	return float(REACH[weapon]) + (0.16 if heavy else 0.0) + (0.12 if role == "heavy" else 0.0)
 
 
-func try_attack(heavy: bool) -> bool:
+func try_attack(heavy: bool, aim := Vector3.ZERO) -> bool:
 	if not active or hp <= 0.0 or (is_busy() and action != "parry"):
 		return false
 	var counter := _counter_left > 0.0
@@ -153,7 +153,7 @@ func try_attack(heavy: bool) -> bool:
 	_windup = timing.x
 	_contact_end = timing.x + timing.y
 	_spend_stamina(cost)
-	_enter_action(strike, _contact_end + timing.z)
+	_enter_action(strike, _contact_end + timing.z, aim)
 	attack_phase = "windup"
 	cue.emit("windup", global_position + Vector3.UP * 1.1)
 	return true
@@ -297,6 +297,29 @@ func _attack_timing(strike: String) -> Vector3:
 	if role == "standard":
 		return Vector3(0.47, 0.13, 0.42) if _strike_heavy else Vector3(0.31, 0.10, 0.28)
 	return Vector3(0.31, 0.13, 0.37) if _strike_heavy else Vector3(0.16, 0.09, 0.22)
+
+
+func _opponent_range(aim: Vector3) -> float:
+	# Short captured alternatives are reserved for a nearby body in the
+	# current attack arc. Their selection does not extend the physical sweep.
+	var nearest := INF
+	var heading := global_basis.z if aim.is_zero_approx() else aim.normalized()
+	var center := global_position + Vector3.UP * 0.98
+	var space := get_world_3d().direct_space_state
+	for opponent in get_tree().get_nodes_in_group("combat_fighters"):
+		if (opponent.role == "civilian") == (role == "civilian") or not opponent.active or opponent.hp <= 0.0:
+			continue
+		var offset: Vector3 = opponent.global_position - global_position
+		if absf(offset.y) > 0.60:
+			continue
+		offset.y = 0.0
+		var distance := offset.length()
+		if distance > 1.25 or distance >= nearest or heading.dot(offset.normalized()) < 0.88:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(center, opponent.global_position + Vector3.UP * 0.98, WORLD_LAYER)
+		if space.intersect_ray(ray).is_empty():
+			nearest = distance
+	return nearest
 
 
 func _move_body(delta: float) -> void:
@@ -482,7 +505,7 @@ func _receive_strike(attacker: CharacterBody3D, damage: float, heavy: bool, coun
 			_spend_stamina(guard_cost)
 			_impulse = -incoming.normalized() * (1.5 if heavy else 0.65)
 			if is_instance_valid(_visual):
-				_visual.perform("guard", 0.23, Vector3.ZERO)
+				_visual.perform_block(heavy)
 			return "block"
 		_spend_stamina(stamina)
 		kind = "guard_break"
@@ -491,8 +514,10 @@ func _receive_strike(attacker: CharacterBody3D, damage: float, heavy: bool, coun
 	var reaction_time := 0.37 if heavy else 0.24
 	if kind == "guard_break":
 		reaction_time = 0.62
-	var severity := "strong" if heavy or kind == "guard_break" else "normal"
-	if attacker._visual.is_sweep_strike():
+	var severity := "strong" if heavy else "normal"
+	if kind == "guard_break":
+		severity = "guard_break"
+	elif attacker._visual.is_sweep_strike():
 		severity = "sweep"
 	_take_recoil(attacker, reaction_time, 2.55 if heavy else 1.42, severity)
 	return kind
@@ -582,10 +607,16 @@ func _enter_action(next: String, duration: float, direction := Vector3.ZERO, sev
 	if is_instance_valid(_visual):
 		if next in ATTACKS:
 			var sprint_entry := _sprinting and _intent.dot(global_basis.z) > 3.0
-			_visual.perform_attack(next, duration, _windup / duration, _contact_end / duration, sprint_entry)
+			var close_range := _opponent_range(direction) if weapon == "hands" and next != "light" else INF
+			_visual.perform_attack(next, duration, _windup / duration, _contact_end / duration, sprint_entry,
+				close_range)
 		elif next == "equip":
 			_visual.perform_equip(_employing, duration)
+		elif next == "dodge":
+			_visual.perform_dodge(duration, direction, _sprinting)
+		elif next == "parry":
+			_visual.perform_parry(duration)
 		elif next in ["hit", "down"]:
-			_visual.perform_reaction(next, duration, direction, severity)
+			_visual.perform_reaction(next, duration, direction, severity, hp <= max_hp * 0.22)
 		else:
 			_visual.perform("idle" if _pickup_approach_left > 0.0 else next, duration, direction)

@@ -25,6 +25,7 @@ var guarding := false
 
 
 func _ready() -> void:
+	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	var args := OS.get_cmdline_user_args()
 	if args.size() not in [2, 3] or args[0] not in ["high", "low"] or not args[1].is_valid_float() or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
 		_abort("Use an isolated UNDERPASS_DATA_DIR and pass high|low, a 0.5–1.0 render scale and optionally 1280x720.")
@@ -45,6 +46,13 @@ func _ready() -> void:
 	call_deferred("_measure")
 
 
+func _input(event: InputEvent) -> void:
+	# This workload authors only buttons and keys. Desktop pointer movement
+	# would turn the camera and invalidate comparisons between render settings.
+	if event is InputEventMouseMotion:
+		get_viewport().set_input_as_handled()
+
+
 func _abort(message: String) -> void:
 	push_error(message)
 	get_tree().quit(2)
@@ -53,7 +61,6 @@ func _abort(message: String) -> void:
 func _measure() -> void:
 	game.change_option("quality", profile == "high")
 	game.change_option("scale", scale_3d)
-	get_window().grab_focus()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var viewport := get_viewport()

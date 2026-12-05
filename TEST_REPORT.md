@@ -349,3 +349,23 @@ Reproduce with `sh tools/review_character.sh source /tmp/underpass-cast`, `sh to
 On 2026-12-05 Godot 4.7.2 rendered the new standard and heavy fighters on the same sunlit street mark as the civilian. These two comparison photographs use a staged review camera and the game’s actual meshes and materials. Standard wears a lighter olive field jacket and equipment webbing. Heavy has a broader vest, knee padding and a fuller beard. Both have fitted gloves and a plain red cloth identifier. Hair, beard edges and fabric drape still look more rigid than the reference portraits. [Faces](evidence/cast-review/opponent-faces.jpg) · [Outfits](evidence/cast-review/opponent-outfits.jpg) · [Six design sheets](art_direction/enemies/README.md)
 
 Each assembled opponent has 10 visible meshes, 53 joints, and the existing 34 base clips. Godot loaded both role-specific rigs and the physical opening and wall-camera routes passed 50 and 13 checks on the staged base cast. The native camera orbit sampled 103 rays with zero obstructions or lens overlaps. The original civilian and enemy models remain available under v2.0.0-rc2.
+
+## Remy combat release RC3
+
+2026-12-05 14:50 CST (Asia/Shanghai). Both standalone ZIPs include Remy's seven textured meshes on the game's 53-joint rig. The packaged game includes 81 named capture clips for each of Remy and the two opponents, adapted from 73 supplied FBXs. A fresh offline Blender rebuild of Remy reproduced the fitted GLB digest `7818e113b0a398ec161c4fd41bf05f30309c33026f43827e16cc93eaecf64c7f`. [Skin sources](actors/hero_art/remy/SOURCES.md) · [Capture inventory and hashes](evidence/cast-review/supplied-motions.tsv)
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Windows x86-64 ZIP | 299854875 | `f553d342791b2d8f7c24e153fcdc919d612393e4068098d8eee96810d3e8fc13` |
+| Universal Mac ZIP | 322505843 | `c92036047d739090e2742e0feb0a415c472bbd891bd748b761790b0ea777df6c` |
+| Opening film | 20772845 | `be1934688d7eb96e9796f722a929c80ea0409465dd570f892b182546a51158cc` |
+
+**Mac.** Extracted the ZIP with ditto, verified the ad-hoc signature and launched the exported universal executable on Apple M1 using Forward+ Metal. On the frozen pack (`26078076eb1ea2d96b455289b746bf1b0514c03a8d85ff0866f16f8351b22e9d`), all nine input routes passed 1,274 checks. The crossing reached boarding in 179.23 game seconds with 53.8 HP. The capture review passed 4,312 checks across 243 role variants. Remy's shoes retained at least 9.1 mm clearance during pickups. A pre-release camera study found a 44 cm miss on the inward knife strike. The corrected animation entered the opponent capsule by 13 cm during the native retest. [Remy in daylight](evidence/cast-review/remy-daylight.jpg) · [Opening gameplay](evidence/cast-review/remy-opening.jpg)
+
+**Windows.** Tested ZIP integrity, checked x86-64 PE imports, and matched the archived EXE and PCK to the staged files. The Windows PCK digest is `a52e0b896e51a5fd948870069f9ee1636e344cec099b1c3a2127d2e274741c45`. A payload-by-payload comparison found identical gameplay, motion and character assets. The only platform-pack difference among 582 entries was the expanded Remy attribution text. Seven input routes passed 742 checks on the Windows pack in host Godot on macOS. The independent crossing and survival routes boarded at 179.23 and 188.35 game seconds. All three pursuers were alive in the survival route. The Windows pack also passed the 4,312-check capture review.
+
+**Reproduce.** Run `sh tests/combat_routes.sh /path/to/UNDERPASS.app` and `sh tools/review_mixamo.sh /path/to/UNDERPASS.app /tmp/remy-review`. Both use isolated storage. The 21-second 720p opening movie used game input, the actual Mac pack, and stereo game audio; its encounter route passed 71 checks. Rendering the movie at 30 frames per second is independent of live performance. Mac notarization, Intel Mac hardware and Windows GPU performance remain unverified.
+
+**Live Apple M1 frame times.** On the frozen Mac pack, four-second samples at 1280 × 720 Cinematic and full scale measured 73.5 FPS on the street, 62.9 with two opponents, 57.7 with three, and 56.1 late with three opponents and eight downed actors. The late sample had a 21.66 ms 95th percentile. Reproduce with `sh tools/combat_benchmark.sh /path/to/UNDERPASS.app /tmp/remy-bench high-720`.
+
+At 1920 × 1080 output with Performance lighting and 75% 3D scale, the same four views averaged 89.7, 78.9, 75.3 and 69.4 FPS respectively. The late sample had a 16.84 ms 95th percentile. The short runs used an uncapped frame rate.

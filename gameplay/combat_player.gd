@@ -154,7 +154,7 @@ func _control(delta: float) -> void:
 				var heavy := next == "heavy"
 				var intent := direction.normalized() if direction.length_squared() > 0.01 else forward
 				var aiming := _aim_direction(intent, attack_reach(heavy) + 0.66)
-				if try_attack(heavy):
+				if try_attack(heavy, aiming):
 					_strike_heading = aiming
 					face_toward(global_position+aiming,13.5*delta)
 

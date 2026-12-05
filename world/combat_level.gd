@@ -80,7 +80,7 @@ func _build_surface(direction: int) -> void:
 		return
 	# The street ends at the quay lip. The ramp and remaining frontage belong to the ferry berth.
 	_box(_region,Vector3(0,2.75,-31.64),Vector3(18.0,0.50,9.28),"asphalt",true)
-	_box(_region,Vector3(0,3.035,-29.54),Vector3(10.13,0.071,5.0),"screed")
+	_box(_region,Vector3(0,2.968,-29.54),Vector3(10.13,0.071,5.0),"screed")
 	for side in [-1,1]:
 		var x: float = side * 7.2
 		_box(_region,Vector3(x,3.03,-22.47),Vector3(4.03,0.26,9.15),"concrete",true)

@@ -21,6 +21,7 @@ case "$1" in
         set -- --main-pack "$pack"
         cd "$work" ;;
 esac
+trap 'rm -f "$work/appearance.avi"' EXIT
 UNDERPASS_DATA_DIR="$work/profile" UNDERPASS_CHARACTER_REVIEW="$output" "$engine" "$@" \
-    --resolution 1600x900 --fixed-fps 60 --quit-after 2200 --log-file "$output/game.log" "$scene"
+    --resolution 1600x900 --fixed-fps 60 --write-movie "$work/appearance.avi" --quit-after 2200 --log-file "$output/game.log" "$scene"
 grep -F "PASS native character appearance" "$output/game.log"

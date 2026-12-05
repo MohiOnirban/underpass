@@ -4,13 +4,14 @@ Orrel is under curfew. The last ferry is coming into the north quay. You enter P
 
 UNDERPASS is a compact, offline third-person survival game for keyboard and mouse. Fight for a dropped weapon, make room by dodging, or keep moving until the ferry docks. You can board with fighters still behind you.
 
-![Two fighters descend the south stairs as the civilian turns to face them, captured in the Mac build](evidence/combat-refinement/south-stair-encounter.jpg)
+![Remy in the opening encounter, recorded in the RC3 Mac game](evidence/cast-review/remy-opening.jpg)
 
-[Watch a full crossing with game audio](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-2.0.0-rc2-gameplay.mp4) · [Watch the 60 FPS movement study](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-2.0.0-rc2-movement.mp4)
+## Play on Windows or Mac
 
-## Play on Mac
+- **Windows x86-64** — Extract the entire ZIP and launch **UNDERPASS.exe** from its folder. Keep **UNDERPASS.pck** beside the executable. [Download Windows](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc3/UNDERPASS-Windows-x86_64-2.0.0-rc3.zip)
+- **Mac** — Extract the ZIP and open **UNDERPASS.app**. The universal app is ad-hoc signed. If macOS blocks its first launch, use **Open Anyway** in **System Settings → Privacy & Security**. [Download Mac](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc3/UNDERPASS-macOS-2.0.0-rc3.zip) · [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
-Download the Mac ZIP, extract it, open **UNDERPASS.app**, and choose **Enter the crossing**. The build is ad-hoc signed. If macOS blocks the first launch, use the app-specific **Open Anyway** in **System Settings → Privacy & Security**. [Download RC2 for Mac](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc2/UNDERPASS-macOS-2.0.0-rc2.zip) · [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
+Choose **Enter the crossing**. Both downloads contain the complete offline game with Remy and the captured performances. [Watch the opening encounter with game audio](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc3/UNDERPASS-2.0.0-rc3-opening.mp4)
 
 Descend the south stairs. Hold right click to guard. Guard just before contact and strike while your opponent recoils for a counter. Press **E** near a fallen weapon to take it. Listen for the ferry horns and head up the north stairs when the boarding lights come on. The crossing has a fast retry and stores display, sound and control settings locally.
 
@@ -26,11 +27,11 @@ Descend the south stairs. Hold right click to guard. Guard just before contact a
 | Empty hands / knife / baton | 1 / 2 / 3 |
 | Pause | Esc |
 
-**Settings** offers lighting quality, display size, render scale, frame limit, camera distance, mouse sensitivity and volume. The default is 1280 × 720 Cinematic. For a steadier picture on the tested M1, choose **1920 × 1080, Performance, 100% scale and a 30 FPS cap**. For faster response, try **60% render scale and a 60 FPS cap**. At that scale the uncapped late fight averaged 58 FPS on the M1. The camera extends from 3.25 to 6.25 m where the tunnel allows. Display presets reach 2560 × 1440 and 3840 × 2160 on compatible displays. [Measured Apple M1 frame times](evidence/combat-refinement/performance.md)
+**Settings** offers lighting quality, display size, render scale, frame limit, camera distance, mouse sensitivity and volume. The default is 1280 × 720 Cinematic. On a slower GPU, try **Performance** lighting or reduce the render scale. The camera extends from 3.25 to 6.25 m where the tunnel allows. Display presets reach 2560 × 1440 and 3840 × 2160 on compatible displays. [Previous RC2 frame-time comparison](evidence/combat-refinement/performance.md)
 
 ## Run the source
 
-Use Godot 4.7.2. Open project.godot and press **F5**. On this Mac the following command launches the default game from the repository root.
+Use Godot 4.7.2. With the owner’s original FBXs in `Mixamo Animation/`, run `sh tools/prepare_player_skin.sh` and `sh tools/prepare_game_motion.sh` to include the release appearance and captured actions. A fresh source checkout can also play using the original sheet-based character and base animations. Open project.godot and press **F5**. On this Mac the following command launches the default game from the repository root.
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --path .

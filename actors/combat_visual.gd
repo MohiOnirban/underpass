@@ -2,20 +2,25 @@ extends Node3D
 ## Renders the fighter's authoritative state on a skinned character with local +Z forward.
 
 const MODELS := {
-	"civilian": preload("res://actors/combat_art/civilian.glb"),
 	"standard": preload("res://actors/combat_art/standard.glb"),
 	"heavy": preload("res://actors/combat_art/heavy.glb"),
 }
+const CIVILIAN_MODEL := "res://actors/combat_art/civilian.glb"
+const REMY_MODEL := "res://actors/baked_appearance/remy.glb"
 const CYCLE_DISTANCE := {"walk": 1.342, "run": 2.514, "backstep": 0.932, "side_l": 1.02, "side_r": 1.02}
 const STRIKES := ["light", "light2", "heavy", "counter"]
-const LIGHT_VARIANTS := ["light_punch", "light_cross", "light_uppercut"]
+const LIGHT_VARIANTS := ["light_punch", "light_cross", "light_uppercut", "light_quad"]
 const HEAVY_VARIANTS := ["heavy", "heavy_kick", "heavy_roundhouse", "heavy_kick_right", "heavy_front",
-	"heavy_lunge", "heavy_knee", "heavy_sweep", "heavy_crescent"]
+	"heavy_lunge", "heavy_knee", "heavy_sweep", "heavy_crescent", "heavy_crescent_alt", "heavy_knee_chain",
+	"heavy_bencao", "heavy_bencao_alt"]
 const RUNNING_HEAVIES := ["heavy_kick_jump", "heavy_kick_double", "heavy_kick_air"]
-const COUNTER_VARIANTS := ["counter", "counter_chapa_alt", "heavy_armada", "heavy_kick_spin", "heavy_capoeira"]
+const COUNTER_VARIANTS := ["counter", "counter_chapa_alt", "heavy_armada", "heavy_kick_spin", "heavy_capoeira",
+	"heavy_armada_esquiva", "heavy_capoeira_alt", "heavy_meia"]
+const CLOSE_CAPTURE_REACH := {"heavy_knee": 1.07, "heavy_knee_chain": 1.07, "heavy_kick_spin": 1.07,
+	"light2_elbow": 1.16}
 const CAPTURED_STRIKE_BONES := {
 	"LeftHand": "hand_l", "RightHand": "hand_r", "RightForeArm": "lowerarm_r",
-	"LeftToeBase": "ball_l", "RightToeBase": "ball_r", "LeftLeg": "calf_l",
+	"LeftToeBase": "ball_l", "RightToeBase": "ball_r", "LeftLeg": "calf_l", "RightLeg": "calf_r",
 }
 const HANDOFF_FRACTION := 0.44
 
@@ -39,11 +44,18 @@ var _playing := ""
 var _captured_performance := false
 var _unarmed_openings := 0
 var _unarmed_followups := 0
+var _quad_followup := false
 var _unarmed_heavies := 0
 var _running_heavies := 0
 var _unarmed_counters := 0
 var _knife_followups := 0
+var _knife_draws := 0
+var _baton_openings := 0
+var _baton_followups := 0
+var _baton_heavies := 0
+var _backward_dodges := 0
 var _normal_hits := 0
+var _heavy_hits := 0
 var _windup_fraction := 0.0
 var _contact_end_fraction := 0.0
 var _contact_start_pose := 0.42
@@ -56,7 +68,8 @@ var _running := false
 var _grounded := true
 var _turn_intent := 0.0
 var _turn_left := 0.0
-var _run_start_left := 0.0
+var _gait_launch_left := 0.0
+var _gait_launch_target := ""
 var _ready_left := 0.0
 var _pickup_target := Vector3.INF
 var _pickup_basis := Basis.IDENTITY
@@ -93,7 +106,12 @@ class Foot:
 
 
 func setup(role: String) -> void:
-	_model = MODELS.get(role, MODELS.civilian).instantiate() as Node3D
+	var model_scene: PackedScene = MODELS.get(role)
+	if role == "civilian" and ResourceLoader.exists(REMY_MODEL):
+		model_scene = load(REMY_MODEL) as PackedScene
+	if model_scene == null:
+		model_scene = load(CIVILIAN_MODEL) as PackedScene
+	_model = model_scene.instantiate() as Node3D
 	add_child(_model)
 	_face.bind(_model, get_parent(), role)
 	for piece: MeshInstance3D in _model.find_children("*","MeshInstance3D",true,false):
@@ -193,6 +211,7 @@ func motion(speed: float, delta: float, local_direction: Vector3 = Vector3.ZERO)
 
 func _move_pose(speed: float, delta: float, direction: Vector3, grounded: bool) -> String:
 	# March the gait by actual displacement. All locomotion clips share the same foot phase.
+	var was_moving := _moving
 	_moving = speed > (0.13 if _moving else 0.23)
 	var was_running := _running
 	_running = speed > (2.53 if _running else 2.80)
@@ -215,30 +234,41 @@ func _move_pose(speed: float, delta: float, direction: Vector3, grounded: bool) 
 		selected = "idle_ready"
 	elif selected == "idle_armed" and _ready_left > 0.0 and _has_capture("idle_fight"):
 		selected = "idle_fight"
+	elif selected == "idle_armed" and _weapon == "knife" and _has_capture("idle_knife"):
+		selected = "idle_knife"
 	var previous_gait := _playing.trim_prefix("guard_").trim_suffix("_ready")
-	if clip != "run" or not grounded:
-		_run_start_left = 0.0
+	if clip != _gait_launch_target or not grounded or _action != "idle":
+		_gait_launch_left = 0.0
 	if clip == "idle":
 		_play(selected, 0.19 if CYCLE_DISTANCE.has(previous_gait) else 0.13, 1.0)
 		return clip
 	var animation := _player.get_animation(selected)
 	var cadence := speed / (float(CYCLE_DISTANCE[clip]) * _stride_scale) if grounded else 0.0
-	if clip == "run" and grounded and not was_running:
-		var launch := "run_build" if (_weapon != "hands" or _ready_left > 0.0) and _has_capture("run_build") else "run_start"
-		if _has_capture(launch):
-			_run_start_left = 0.19
-			_play(launch, 0.08, _player.get_animation(launch).length / _run_start_left, true)
-	if _run_start_left > 0.0:
-		_run_start_left = maxf(0.0, _run_start_left - delta)
+	if grounded and _action == "idle":
+		if clip == "run" and not was_running:
+			var launch := "run_build" if (_weapon != "hands" or _ready_left > 0.0) and _has_capture("run_build") else "run_start"
+			_start_gait_launch(clip, launch)
+		elif clip == "walk" and not was_moving and direction.z > 0.5:
+			_start_gait_launch(clip, "walk_start")
+	if _gait_launch_left > 0.0:
+		_gait_launch_left = maxf(0.0, _gait_launch_left - delta)
 		_gait_phase = fposmod(_gait_phase + cadence * delta, 1.0)
 		return "transition"
 	var changed := selected != _playing
-	_play(selected, 0.15 if CYCLE_DISTANCE.has(previous_gait) or previous_gait in ["run_start", "run_build"] else 0.19,
+	_play(selected, 0.15 if CYCLE_DISTANCE.has(previous_gait) or previous_gait in ["run_start", "run_build", "walk_start"] else 0.19,
 		cadence * animation.length)
 	if changed:
 		_player.seek(_gait_phase * animation.length, false)
 	_gait_phase = fposmod(_gait_phase + cadence * delta, 1.0)
 	return clip
+
+
+func _start_gait_launch(gait: String, launch: String) -> void:
+	if not _has_capture(launch):
+		return
+	_gait_launch_target = gait
+	_gait_launch_left = 0.19
+	_play(launch, 0.08, _player.get_animation(launch).length / _gait_launch_left, true)
 
 
 func _turn_pose(speed: float, delta: float) -> bool:
@@ -412,14 +442,26 @@ func _reach_for_pickup() -> void:
 	_rotate_pose_bone(_spine, Vector3.UP, 0.29 * weight)
 	wrist = _rig.get_bone_global_pose(_reach_arm.z)
 	var shoulder := _rig.get_bone_global_pose(_reach_arm.x).origin
+	var elbow := _rig.get_bone_global_pose(_reach_arm.y).origin
+	var handle := _rig.to_local(_pickup_target)
+	var arm_length := shoulder.distance_to(elbow) + elbow.distance_to(wrist.origin)
+	var reach_gap := shoulder.distance_to(handle) - arm_length - _grip_pose.origin.length() * 0.90
+	# When the initial crouch leaves the hand short, hinge a little further with
+	# the whole torso so the arm keeps its real length. Foot IK still owns support.
+	var extra_hinge := smoothstep(0.018, 0.14, reach_gap) * weight
+	if extra_hinge > 0.0:
+		_rotate_pose_bone(_hips, Vector3.RIGHT, 0.30 * extra_hinge)
+		_rotate_pose_bone(_spine, Vector3.RIGHT, 0.17 * extra_hinge)
+		wrist = _rig.get_bone_global_pose(_reach_arm.z)
+		shoulder = _rig.get_bone_global_pose(_reach_arm.x).origin
 	var grip_offset := wrist.basis * _grip_pose.origin
-	var reach_direction := (_rig.to_local(_pickup_target) - shoulder).normalized()
+	var reach_direction := (handle - shoulder).normalized()
 	var align := Quaternion(grip_offset.normalized(), reach_direction)
 	var wrist_parent := _rig.get_bone_global_pose(_reach_arm.y).basis
 	var reaching_basis := Basis(Quaternion.IDENTITY.slerp(align, weight * 0.73)) * wrist.basis
 	_rig.set_bone_pose_rotation(_reach_arm.z, (wrist_parent.inverse() * reaching_basis).get_rotation_quaternion())
 	wrist = _rig.get_bone_global_pose(_reach_arm.z)
-	target = _rig.to_local(_pickup_target) - wrist.basis * _grip_pose.origin
+	target = handle - wrist.basis * _grip_pose.origin
 	_solve_chain(_reach_arm, wrist.origin.lerp(target, weight))
 
 
@@ -457,7 +499,7 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 		alternate := "") -> void:
 	_staged_weapon = ""
 	_turn_left = 0.0
-	_run_start_left = 0.0
+	_gait_launch_left = 0.0
 	_draw_weapon = ""
 	_draw_transferred = false
 	if action != "pickup":
@@ -482,7 +524,7 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 	_age = 0.0
 	_duration = maxf(0.0, duration)
 	var clip := _action if alternate.is_empty() else alternate
-	if action == "dodge":
+	if action == "dodge" and alternate.is_empty():
 		if _grounded and local_direction.z > 0.75 and _has_capture("dodge_hop"):
 			clip = "dodge_hop"
 		elif absf(local_direction.x) > absf(local_direction.z):
@@ -493,8 +535,12 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 				clip = side + "_ginga"
 			elif _player.has_animation(side):
 				clip = side
-		elif local_direction.z < -0.2 and _player.has_animation("dodge_back"):
-			clip = "dodge_back"
+		elif local_direction.z < -0.2:
+			_backward_dodges += 1
+			if _grounded and _weapon == "hands" and _backward_dodges % 4 == 0 and _has_capture("dodge_backflip"):
+				clip = "dodge_backflip"
+			elif _player.has_animation("dodge_back"):
+				clip = "dodge_back"
 	var armed := clip + "_" + _weapon
 	if _player.has_animation(armed):
 		clip = armed
@@ -543,8 +589,10 @@ func _settle_grip(begin: float, end: float) -> void:
 
 
 func perform_attack(action: String, duration: float, windup_fraction: float, contact_end_fraction: float,
-		sprint_entry := false) -> void:
+		sprint_entry := false, opponent_range := INF) -> void:
 	var alternate := _attack_variant(action, sprint_entry) if _captured_performance else ""
+	if CLOSE_CAPTURE_REACH.has(alternate) and opponent_range > float(CLOSE_CAPTURE_REACH[alternate]):
+		alternate = ""
 	perform(action, duration, Vector3.ZERO, alternate if _has_capture(alternate) else "")
 	_windup_fraction = windup_fraction
 	_contact_end_fraction = contact_end_fraction
@@ -554,9 +602,21 @@ func perform_attack(action: String, duration: float, windup_fraction: float, con
 
 
 func _attack_variant(action: String, sprint_entry: bool) -> String:
+	if _weapon != "hands" or action != "light2":
+		_quad_followup = false
 	if _weapon == "knife" and action == "light2":
 		_knife_followups += 1
 		return "light2_knife_thrust" if _knife_followups % 2 == 0 else ""
+	if _weapon == "baton":
+		if action == "light":
+			_baton_openings += 1
+			return "light_baton_combo" if _baton_openings % 3 == 0 else ""
+		if action == "light2":
+			_baton_followups += 1
+			return "light2_baton_combo" if _baton_followups % 2 == 0 else ""
+		if action == "heavy":
+			_baton_heavies += 1
+			return "heavy_baton_smash" if _baton_heavies % 2 == 0 else ""
 	if _weapon != "hands":
 		return ""
 	match action:
@@ -564,9 +624,14 @@ func _attack_variant(action: String, sprint_entry: bool) -> String:
 			_unarmed_openings += 1
 			if _unarmed_openings % 4 == 0:
 				var index := floori(float(_unarmed_openings - 1) / 4.0)
-				return LIGHT_VARIANTS[index % LIGHT_VARIANTS.size()]
+				var chosen: String = LIGHT_VARIANTS[index % LIGHT_VARIANTS.size()]
+				_quad_followup = chosen == "light_quad" and _has_capture(chosen)
+				return chosen
 		"light2":
 			_unarmed_followups += 1
+			if _quad_followup:
+				_quad_followup = false
+				return "light2_quad"
 			if _unarmed_followups % 2 == 0:
 				return "light2_elbow"
 		"heavy":
@@ -586,24 +651,57 @@ func _attack_variant(action: String, sprint_entry: bool) -> String:
 
 func perform_equip(id: String, duration: float) -> void:
 	var draw := "equip_draw" if id == "baton" else "equip_draw_underarm"
+	if id == "knife" and _stowed.has(id):
+		_knife_draws += 1
+		if _knife_draws % 2 == 0 and _has_capture("equip_draw_knife"):
+			draw = "equip_draw_knife"
 	var use_draw := _stowed.has(id) and _has_capture(draw)
 	perform("equip", duration, Vector3.ZERO, draw if use_draw else "")
 	if use_draw:
 		_draw_weapon = id
 
 
-func perform_reaction(action: String, duration: float, direction: Vector3, severity: String) -> void:
+func perform_dodge(duration: float, direction: Vector3, sprint_entry: bool) -> void:
+	var vault := sprint_entry and _grounded and direction.z > 0.75 and _has_capture("dodge_vault")
+	perform("dodge", duration, direction, "dodge_vault" if vault else "")
+
+
+func perform_block(heavy: bool) -> void:
+	var block := "guard_deflect" if heavy and _weapon == "hands" and _has_capture("guard_deflect") else "guard_block"
+	perform("guard", 0.23, Vector3.ZERO, block if _has_capture(block) else "")
+
+
+func perform_parry(duration: float) -> void:
+	perform("parry", duration, Vector3.ZERO, "parry_outward" if _has_capture("parry_outward") else "")
+
+
+func perform_reaction(action: String, duration: float, direction: Vector3, severity: String,
+		near_defeat := false) -> void:
 	var alternate := ""
-	if action == "hit" and severity == "normal" and _has_capture("hit_alt"):
+	if action == "hit" and severity == "normal":
 		_normal_hits += 1
-		if _normal_hits % 2 == 0:
+		if _normal_hits % 2 == 0 and _has_capture("hit_alt"):
 			alternate = "hit_alt"
+		elif (_normal_hits % 6 == 3 or absf(direction.x) > 0.55) and _has_capture("hit_flinch"):
+			alternate = "hit_flinch"
+	elif action == "hit" and severity == "guard_break" and _has_capture("hit_getup"):
+		alternate = "hit_getup"
+	elif action == "hit" and severity in ["strong", "sweep"]:
+		_heavy_hits += 1
+		if near_defeat and _has_capture("hit_defeated"):
+			alternate = "hit_defeated"
+		elif _heavy_hits % 2 == 0 and _has_capture("hit_heavy_alt"):
+			alternate = "hit_heavy_alt"
+		elif _has_capture("hit_heavy"):
+			alternate = "hit_heavy"
 	elif action == "down":
 		if severity == "sweep" and _has_capture("down_sweep"):
 			alternate = "down_sweep"
+		elif direction.z > 0.54 and severity in ["strong", "guard_break"] and _has_capture("down_back"):
+			alternate = "down_back"
 		elif direction.z > 0.54 and _has_capture("down_forward"):
 			alternate = "down_forward"
-		elif (severity in ["strong", "sweep"] or absf(direction.x) > 0.55) and _has_capture("down_alt"):
+		elif (severity in ["strong", "guard_break", "sweep"] or absf(direction.x) > 0.55) and _has_capture("down_alt"):
 			alternate = "down_alt"
 	perform(action, duration, direction, alternate)
 
@@ -683,8 +781,9 @@ func _make_stowed_weapon(id: String) -> Node3D:
 
 func _play(clip: String, blend: float, speed: float, restart := false) -> void:
 	var animation := _player.get_animation(clip)
-	if clip in ["idle", "idle_armed", "idle_ready", "idle_fight", "side_l_ready"] or CYCLE_DISTANCE.has(clip) \
-			or clip.begins_with("guard_") or (clip == "guard" and _has_capture(clip)):
+	if clip in ["idle", "idle_armed", "idle_ready", "idle_fight", "idle_knife", "side_l_ready"] or CYCLE_DISTANCE.has(clip) \
+			or (clip.begins_with("guard_") and clip not in ["guard_deflect", "guard_block"]) \
+			or (clip == "guard" and _has_capture(clip)):
 		animation.loop_mode = Animation.LOOP_LINEAR
 	if clip != _playing or restart:
 		if restart and clip == _playing:
