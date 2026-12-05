@@ -9,9 +9,9 @@ const Lantern = preload("res://world/environment_art/props/lantern.glb")
 const Dressing := preload("res://world/combat_art/crossing_dressing.gd")
 const CloudCover := preload("res://core/street_art/industrial_sunset_02_puresky/industrial_sunset_02_puresky.hdr")
 const STRIPS := [
-	Vector3(-0.43,3.27,-16.55),Vector3(0.40,3.28,-11.15),Vector3(-0.30,3.28,-5.42),
-	Vector3(0.06,3.28,0.08),Vector3(-0.49,3.26,5.52),Vector3(0.30,3.28,11.16),
-	Vector3(-0.16,3.27,16.27)
+	Vector3(-0.71,3.27,-16.55), Vector3(0.67,3.28,-11.15), Vector3(-0.82,3.28,-5.42),
+	Vector3(0.69,3.28,0.08), Vector3(-0.91,3.26,5.52), Vector3(0.67,3.28,11.16),
+	Vector3(-0.59,3.27,16.27)
 ]
 var gate := Node3D.new()
 var gate_open := false
@@ -20,6 +20,7 @@ var exit_sign: Label3D
 var _gate_height := 0.0
 var _strip_index := 0
 var _lights_with_shadows: Array[Light3D] = []
+var _key_shadows: Array[Light3D] = []
 var _dressing := Dressing.new()
 
 func _ready() -> void:
@@ -97,17 +98,17 @@ func _build_surface(direction: int) -> void:
 
 func _build_environment() -> void:
 	super._build_environment()
-	_sky.ambient_light_color = Color("d2ccc0")
-	_sky.ambient_light_energy = 0.245
-	_sky.fog_density = 0.0048
-	_sky.fog_light_color = Color("656b6d")
+	_sky.ambient_light_color = Color("ccd4dd")
+	_sky.ambient_light_energy = 0.28
+	_sky.fog_density = 0.0041
+	_sky.fog_light_color = Color("666d76")
 	_sky.fog_light_energy = 0.55
 	_sky.fog_sky_affect = 0.20
 	for child in get_children():
 		if child is DirectionalLight3D:
-			child.light_color = Color("e7e2d7")
-			child.light_energy = 1.03
-			child.rotation_degrees = Vector3(-32, -46, 0)
+			child.light_color = Color("e4e4de")
+			child.light_energy = 1.15
+			child.rotation_degrees = Vector3(-29, -51, 0)
 			child.directional_shadow_max_distance = 62.0
 	if DisplayServer.get_name() == "headless":
 		return
@@ -121,13 +122,13 @@ func _build_environment() -> void:
 	_sky.background_mode = Environment.BG_SKY
 	_sky.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_sky.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_sky.tonemap_exposure = 1.11
+	_sky.tonemap_exposure = 1.12
 	_sky.glow_intensity = 0.27
 	_sky.glow_bloom = 0.014
 	_sky.glow_hdr_threshold = 1.85
-	_sky.ssao_radius = 0.38
-	_sky.ssao_intensity = 1.92
-	_sky.ssao_light_affect = 0.33
+	_sky.ssao_radius = 0.32
+	_sky.ssao_intensity = 1.75
+	_sky.ssao_light_affect = 0.24
 	if RenderingServer.get_current_rendering_method() in ["mobile", "forward_plus"]:
 		for z in [-8.9,8.9]:
 			var room := ReflectionProbe.new()
@@ -135,7 +136,7 @@ func _build_environment() -> void:
 			room.size = Vector3(10.22,4.16,19.0)
 			room.box_projection = true
 			room.interior = true
-			room.intensity = 0.57
+			room.intensity = 0.71
 			room.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 			room.max_distance = 21.0
 			add_child(room)
@@ -146,7 +147,7 @@ func _update_crossing_quality() -> void:
 	_sky.ssao_enabled = high and forward
 	_sky.glow_enabled = high
 	for light in _lights_with_shadows:
-		light.shadow_enabled = high
+		light.shadow_enabled = high or light in _key_shadows
 
 func finish_streetscape(streetscape: Node3D) -> void:
 	_dressing.grade_streetscape(streetscape)
@@ -154,11 +155,16 @@ func finish_streetscape(streetscape: Node3D) -> void:
 func _build_public_services() -> void:
 	_passage_art._rng.seed = 29148
 	var scan := Dressing.BrokenConcrete
-	_passage_art._wet = _passage_art._condition(scan, Color("625e54"), true)
-	_passage_art._damp = _passage_art._condition(scan, Color("8d8271"), false)
+	_passage_art._wet = _passage_art._condition(scan, Color("6d6d63"), true)
+	_passage_art._damp = _passage_art._condition(scan, Color("8a8275"), false)
+	_passage_art._spall = _passage_art._condition(scan, Color("938778"), false)
 	for direction in [-1,1]:
 		_passage_art._stair_wear(self,_region,direction)
 	_passage_art._landing_overhead(self,_region,_damage)
+	for center: Vector3 in [Vector3(4.774, 2.29, -14.71), Vector3(-4.774, 1.536, 5.45),
+			Vector3(4.774, 0.42, 13.68)]:
+		_passage_art._spalled_panel(self, _damage, center, Vector2(1.16, 0.85), -signf(center.x))
+		_dressing.wall_fragments(self, _damage, center)
 
 func _spot(origin: Vector3, aim: Vector3, color: Color, energy: float,
 		reach: float, aperture: float, cast_shadows: bool) -> SpotLight3D:
@@ -169,12 +175,14 @@ func _spot(origin: Vector3, aim: Vector3, color: Color, energy: float,
 	lamp.spot_range = reach
 	lamp.spot_angle = aperture
 	lamp.spot_angle_attenuation = 1.5
-	lamp.spot_attenuation = 1.48
-	lamp.light_specular = 0.45
+	lamp.spot_attenuation = 1.34
+	lamp.light_specular = 0.50
 	add_child(lamp)
 	lamp.look_at(aim, Vector3.FORWARD if absf(origin.direction_to(aim).y) > 0.97 else Vector3.UP)
 	if cast_shadows:
-		lamp.shadow_blur = 1.65
+		lamp.shadow_blur = 1.30
+		lamp.shadow_bias = 0.06
+		lamp.shadow_normal_bias = 0.56
 		_lights_with_shadows.append(lamp)
 	return lamp
 
@@ -189,19 +197,22 @@ func _fluorescent(_center: Vector3, parent: Node3D, _dim: bool) -> void:
 	_corridor_glass.append(glass)
 	if dead:
 		return
-	var tint := Color("f2eedb") if index % 3 != 2 else Color("d9e2df")
-	var from := center - Vector3.UP * 0.28
-	_spot(from,Vector3(center.x * 0.88,0,center.z + 0.47),tint,1.76 if weak else 4.45,7.15,62.0,not weak)
-	var bounce := _light(from - Vector3(0,0.11,0),tint,0.22 if weak else 0.63,6.1)
-	bounce.light_specular = 0.10
+	var tint := Color("f3ede2") if index % 3 != 2 else Color("cee3f3")
+	var source := center - Vector3.UP * 0.28
+	var lamp := _spot(source, Vector3(-center.x * 0.73,0,center.z + 0.23),
+		tint, 3.10 if weak else 5.75, 7.4, 57.0, true)
+	if index == 2 or index == 4:
+		_key_shadows.append(lamp)
+	var bounce := _light(source - Vector3(0,0.08,0), tint, 0.35 if weak else 0.55, 5.6)
+	bounce.light_specular = 0.16
 
 func _light_daylight_entries() -> void:
 	for end in [-1,1]:
-		var flood := _spot(Vector3(-3.35,7.8,end*23.80),Vector3(1.18,0.18,end*15.7),
-			Color("d2dce4"),6.9,18.5,34.0,true)
+		var flood := _spot(Vector3(-2.88,7.35,end*25.40),Vector3(0.92,0.44,end*16.9),
+			Color("bccfe3"), 8.0, 17.2, 31.0, true)
 		flood.light_specular = 0.64
-		var reflected_day := _light(Vector3(2.45,3.94,end*24.1),Color("c7d3db"),1.28,10.0)
-		reflected_day.light_specular = 0.28
+		var reflected_day := _light(Vector3(2.48,3.81,end*23.4),Color("c9d9e7"),1.51,10.0)
+		reflected_day.light_specular = 0.23
 
 func _public_furnishings() -> void:
 	for side in [-1,1]:
@@ -210,7 +221,7 @@ func _public_furnishings() -> void:
 			var seat := Seats.new()
 			seat.position = Vector3(side * 4.20,0,z)
 			seat.rotation.y = -side * PI/2
-			seat.finish = Color("7a929b") if side < 0 else Color("778279")
+			seat.finish = Color("738b9a") if side < 0 else Color("748480")
 			_region.add_child(seat)
 			_body(_region,Vector3(side*4.21,0.36,z),Vector3(0.77,0.72,2.25),1)
 	for data in [[Crate,Vector3(3.78,0,-3.9),-0.12,0.95],[Crate,Vector3(4.0,0,-2.81),1.40,0.77],

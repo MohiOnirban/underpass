@@ -17,8 +17,9 @@ var title_camera := Camera3D.new()
 var people := Node3D.new()
 var items := Node3D.new()
 var state := "title"
-const WINDOW_MODES := ["Window","1600 × 900","1920 × 1080","Full screen"]
-var options := {"display":0,"fps_limit":0,"quality":true,"scale":1.0,"sensitivity":1.0,"volume":0.8}
+const WINDOW_MODES := ["Window","1600 × 900","1920 × 1080","Full screen","2560 × 1440","3840 × 2160"]
+const WINDOW_SIZES := [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i.ZERO,Vector2i(2560,1440),Vector2i(3840,2160)]
+var options := {"camera_distance":4.65,"display":0,"fps_limit":0,"quality":true,"scale":1.0,"sensitivity":1.0,"volume":0.8}
 var owned: Array[String] = ["hands"]
 var enemies: Array = []
 var elapsed := 0.0
@@ -37,6 +38,8 @@ var status_line := ""
 var message := ""
 var message_left := 0.0
 var closest_item: RigidBody3D
+var visible_item: RigidBody3D
+var item_in_sight := false
 var reaching_item: RigidBody3D
 var feedback := ""
 var feedback_left := 0.0
@@ -48,6 +51,7 @@ var reinforcement_delay := -1.0
 var settings_return := "title"
 var controls_return := "title"
 var last_impact := ""
+var dust: Node3D
 var _quitting := false
 var flash := 0.0
 var _settings_file := ConfigFile.new()
@@ -63,6 +67,7 @@ func _ready() -> void:
 	if _settings_file.load(_settings_path) == OK:
 		for key in options:
 			options[key] = _settings_file.get_value("options",key,options[key])
+		options.camera_distance = clampf(float(options.camera_distance),Player.FollowCamera.DISTANCE_MIN,Player.FollowCamera.DISTANCE_MAX)
 	add_child(level)
 	add_child(preload("res://core/posters.gd").new())
 	var streets := preload("res://core/streetscape.gd").new()
@@ -72,6 +77,8 @@ func _ready() -> void:
 	add_child(ferry)
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://core/combat_occlusion.gd").new())
+		dust = preload("res://core/combat_dust.gd").new()
+		add_child(dust)
 	people.name = "Fighters"
 	items.name = "LostEquipment"
 	add_child(people)
@@ -107,6 +114,8 @@ func start_run() -> void:
 	player.equipped.connect(_finish_pickup)
 	player.downed.connect(_downed)
 	player.pickup_requested.connect(take_nearby)
+	player.camera_distance_requested.connect(func(metres: float): change_option("camera_distance",metres))
+	player.camera.preferred_distance = float(options.camera_distance)
 	player.weapon_requested.connect(choose_weapon)
 	player.sensitivity = float(options.sensitivity)
 	elapsed = 0.0
@@ -125,6 +134,7 @@ func start_run() -> void:
 	current_attacker = null
 	claim_cooldown = 0.0
 	closest_item = null
+	visible_item = null
 	reaching_item = null
 	feedback_left = 0.0
 	reinforcement.clear()
@@ -132,7 +142,7 @@ func start_run() -> void:
 	next_wave_in = -1.0
 	level.set_escape(false)
 	status_line = "Reach the north ferry"
-	notice("The last boat is boarding across the road.",5.0)
+	notice("The last ferry is coming in. The north stairs lead to the quay.",5.0)
 	player.camera.make_current()
 	_present("play")
 	sound.play_cue("ferry",Vector3(0,5,-30))
@@ -191,6 +201,8 @@ func title() -> void:
 
 func change_option(key: String, value: Variant) -> void:
 	if not options.has(key): return
+	if key == "camera_distance":
+		value = clampf(float(value),Player.FollowCamera.DISTANCE_MIN,Player.FollowCamera.DISTANCE_MAX)
 	options[key] = value
 	_settings_file.set_value("options",key,value)
 	_settings_file.save(_settings_path)
@@ -199,14 +211,14 @@ func change_option(key: String, value: Variant) -> void:
 
 func _apply_window() -> void:
 	if DisplayServer.get_name() == "headless": return
-	var preset := clampi(int(options.display),0,3)
+	var preset := clampi(int(options.display),0,WINDOW_MODES.size()-1)
 	var window := get_window()
 	if preset == 3:
 		window.mode = Window.MODE_FULLSCREEN
 		return
 	window.mode = Window.MODE_WINDOWED
 	var bounds := DisplayServer.screen_get_usable_rect(window.current_screen)
-	var requested: Vector2i = [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080)][preset]
+	var requested: Vector2i = WINDOW_SIZES[preset]
 	window.size = requested.min(bounds.size)
 	window.position = bounds.position+(bounds.size-window.size)/2
 
@@ -216,7 +228,9 @@ func _apply_options() -> void:
 	Run.changed.emit()
 	get_viewport().msaa_3d = Viewport.MSAA_2X if options.quality else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale = clampf(float(options.scale),0.5,1.0)
-	if is_instance_valid(player): player.sensitivity = float(options.sensitivity)
+	if is_instance_valid(player):
+		player.sensitivity = float(options.sensitivity)
+		player.camera.preferred_distance = float(options.camera_distance)
 	sound.master_gain(float(options.volume))
 
 func _input(event: InputEvent) -> void:
@@ -239,7 +253,15 @@ func _physics_process(delta: float) -> void:
 		reaching_item = null
 	flash = maxf(0.0,flash-delta*2.1)
 	claim_cooldown = maxf(0.0,claim_cooldown-delta)
-	closest_item = _find_item()
+	visible_item = _find_item(4.0)
+	closest_item = visible_item if is_instance_valid(visible_item) and _item_distance(visible_item) < 1.42 else null
+	item_in_sight = false
+	if is_instance_valid(visible_item):
+		var ray := PhysicsRayQueryParameters3D.create(player.camera.global_position,visible_item.handle_position()+Vector3.UP*0.05,1)
+		item_in_sight = get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	if is_instance_valid(reaching_item):
+		player.update_pickup_target(reaching_item.handle_position())
+		player.get_node("Visual").set_pickup_transform(reaching_item.handle_transform())
 	if reinforcement_delay >= 0.0:
 		reinforcement_delay -= delta
 		if reinforcement_delay <= 0.0:
@@ -388,12 +410,14 @@ func _downed(actor: CharacterBody3D) -> void:
 	if weapon != "hands":
 		var item = Drop.new()
 		item.kind = weapon
-		var at := actor.global_position + Vector3.UP*0.65 - actor.global_basis.x*0.48
-		at.x = clampf(at.x,-4.25,4.25)
-		item.position = at
+		var visual = actor.get_node("Visual")
+		var torso := actor.global_position + Vector3.UP*0.98
+		var grip: Transform3D = visual.held_transform()
+		item.position = grip.origin
 		item.body_entered.connect(func(_body: Node): sound.play_drop(weapon,item.global_position), CONNECT_ONE_SHOT)
 		items.add_child(item)
-		if actor.has_node("Visual"): actor.get_node("Visual").equip("hands")
+		item.release_from(grip,actor.velocity,torso)
+		visual.equip("hands")
 		actor.set("weapon","hands")
 		if not weapon in owned: notice("A %s landed nearby." % weapon,3.5)
 	for enemy in enemies:
@@ -407,28 +431,35 @@ func _downed(actor: CharacterBody3D) -> void:
 	next_wave_in = 2.25
 
 func _fighter_cue(kind: String, at: Vector3, source: CharacterBody3D) -> void:
+	if dust and kind == "dodge" and source.is_on_floor():
+		dust.emit_at(source.global_position+Vector3.UP*0.05,-source.global_basis.z)
 	sound.play_cue(kind,at,source.handling_weapon() if kind in ["pickup","equip"] else str(source.get("weapon")))
 
 func _impact(attacker: CharacterBody3D, victim: CharacterBody3D, kind: String, at: Vector3) -> void:
-	sound.play_impact("block" if kind == "brace" else kind,attacker.get("weapon"),at)
+	var weight := 1.0 if attacker.action in ["counter","heavy"] and kind != "dodge" else 0.0
+	sound.play_impact("block" if kind == "brace" else kind,attacker.get("weapon"),at,weight)
+	if dust and weight > 0.0 and kind in ["hit","counter","guard_break","brace"]:
+		dust.emit_at(at,attacker.global_position.direction_to(victim.global_position))
 	if kind in ["counter","parry","guard_break","brace"]:
 		feedback = {"counter":"Counter","parry":"Parry   ·   strike now","guard_break":"Guard broken","brace":"Braced   ·   try a heavy strike"}[kind]
 		feedback_left = 0.76
-	if player.camera.has_method("impact_response"):
-		player.camera.impact_response(at,1.0 if kind in ["counter","guard_break"] else 0.5)
+	player.camera.impact_response(at,1.0 if kind in ["counter","guard_break"] else 0.5)
 	last_impact = kind
 	if victim == player and kind in ["hit","counter","guard_break"]: flash = 0.62
 	if attacker == player and kind in ["hit","counter","guard_break"]: hits += 1
 	if attacker == player and kind == "counter": counters += 1
 
-func _find_item() -> RigidBody3D:
+func _item_distance(item: RigidBody3D) -> float:
+	return item.handle_position().distance_to(player.global_position+Vector3.UP*0.28)
+
+func _find_item(radius := 1.42) -> RigidBody3D:
 	var result: RigidBody3D
-	var nearest := 1.42
+	var nearest := radius
 	for item in items.get_children():
 		if item.claimed or item.kind in owned: continue
-		var distance: float = item.global_position.distance_to(player.global_position+Vector3.UP*0.3)
+		var distance := _item_distance(item)
 		if distance < nearest:
-			var ray := PhysicsRayQueryParameters3D.create(player.global_position+Vector3.UP*0.9,item.global_position+Vector3.UP*0.05,1)
+			var ray := PhysicsRayQueryParameters3D.create(player.global_position+Vector3.UP*0.9,item.handle_position()+Vector3.UP*0.05,1)
 			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 				nearest = distance
 				result = item
@@ -447,8 +478,7 @@ func take_nearby() -> void:
 		return
 	item.claimed = true
 	reaching_item = item
-	player.face_toward(item.global_position)
-	player.show_pickup(item.kind,item.global_position)
+	player.show_pickup(item.kind,item.handle_position())
 	closest_item = null
 
 func _finish_pickup(id: String) -> void:

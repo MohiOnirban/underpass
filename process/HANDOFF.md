@@ -1,6 +1,8 @@
 # UNDERPASS handoff
 
-Updated 2026-12-05 08:20 CST (Asia/Shanghai).
+Updated 2026-12-05 11:53 CST (Asia/Shanghai).
+
+A quality overhaul is in progress on main. The reference build and current public release are RC1. The integrated source now includes captured locomotion, the collision-aware adjustable camera, grip-to-grip equipment transfer, 103 foley recordings and the 2K tile pass. A recorded 60 FPS input study and source route checks are complete; wardrobe finish, final packaged verification and publication are in progress. Use tests/motion_study.tscn for repeatable movement and camera evidence, then run the full input and performance suites. See the final section of PLAN.md for pending verification.
 
 The default game is the third-person combat crossing. The [2.0.0 RC1 release](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc1) ships commit 9368b70. The local ad-hoc signed Mac app is build/combat-rc1/UNDERPASS.app. Its ZIP is build/UNDERPASS-macOS-2.0.0-rc1.zip, 237,029,035 bytes, SHA-256 5d4d713b3159d08bd553f0411df330144f48f38309eb7fbd3dedd08cfe8c942e. Choose Enter the crossing, defend or evade until the ferry berths, then take the north gangway. The original story remains available at [v1.1.0-rc1](https://github.com/MohiOnirban/underpass/releases/tag/v1.1.0-rc1).
 

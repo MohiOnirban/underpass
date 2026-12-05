@@ -2,8 +2,9 @@ extends "res://gameplay/combat_fighter.gd"
 
 const STAIR_FOOT := 17.65
 const ENGAGE_DISTANCE := 3.2
-const RELEASE_DISTANCE := 4.2
+const RELEASE_DISTANCE := 3.7
 const ALLY_SPACE := 1.35
+const SUPPORT_DISTANCE := 2.26
 const ROUTE_INTERVAL := 0.19
 
 var player: CharacterBody3D
@@ -93,7 +94,8 @@ func _update_intent(delta: float) -> void:
 		face_toward(player.global_position, _turn_speed() * delta)
 		return
 
-	var with_player := range_to_player < ENGAGE_DISTANCE and absf(player.global_position.y - global_position.y) < 0.86
+	var engagement_distance := RELEASE_DISTANCE if _engaged else ENGAGE_DISTANCE
+	var with_player := range_to_player < engagement_distance and absf(player.global_position.y - global_position.y) < 0.86
 	if _entry_end != Vector3.INF:
 		if absf(global_position.z) <= STAIR_FOOT + 0.18:
 			_entry_end = Vector3.INF
@@ -102,7 +104,7 @@ func _update_intent(delta: float) -> void:
 			_travel(_entry_end, _pace(false), delta)
 			return
 
-	if range_to_player > RELEASE_DISTANCE:
+	if not with_player:
 		_engaged = false
 	if not with_player or not _clear_between(global_position, player.global_position, 0.0):
 		set_guard(false)
@@ -148,16 +150,31 @@ func _try_commit(distance: float) -> bool:
 
 
 func _step_near(toward: Vector3, distance: float, delta: float) -> void:
-	var resting := _circle_left > 0.0 or _next_attempt > 0.0
+	var attacker: CharacterBody3D
+	if is_instance_valid(director):
+		attacker = director.get("current_attacker") as CharacterBody3D
+	var supporting := is_instance_valid(attacker) and attacker != self
+	var resting := supporting or _circle_left > 0.0 or _next_attempt > 0.0
 	var strike_distance := attack_reach(_attack_chosen and _use_heavy) - 0.22
 	var desired_distance := strike_distance
 	if resting:
 		desired_distance = maxf(1.65, strike_distance + 0.34)
+	if supporting:
+		desired_distance = maxf(desired_distance, SUPPORT_DISTANCE)
 	var advance := clampf((distance - desired_distance) * 2.6, -0.80 if resting else 0.0, 1.0)
 	var sideways := _flank_side * Vector3(-toward.z, 0.0, toward.x)
 	var orbit := 0.0
 	if resting:
 		orbit = 0.64 if _circle_left > 0.0 else 0.34
+	if supporting:
+		var attacker_lane := _flat(attacker.global_position - player.global_position).normalized()
+		if attacker_lane.dot(-toward) > 0.60:
+			# Keep a clean lane between the committed fighter and the player.
+			if sideways.dot(attacker_lane) > 0.09:
+				sideways = -sideways
+			orbit = 0.72
+		else:
+			orbit = 0.24
 	var move := toward * advance + sideways * orbit
 	if not _clear_step(move):
 		move = toward * advance - sideways * orbit
@@ -168,7 +185,7 @@ func _step_near(toward: Vector3, distance: float, delta: float) -> void:
 		else:
 			# The center of the player can be visible past the corner of a prop
 			# even when there isn't room for both shoulders to follow.
-			move = _route_direction(player.global_position)
+			move = _detour_direction(_route_direction(player.global_position))
 	move = _make_room(move)
 	_move(move, _pace(true), delta)
 
@@ -201,14 +218,17 @@ func _face_and_react(to_player: Vector3, distance: float, delta: float) -> void:
 
 
 func _travel(goal: Vector3, pace: float, delta: float) -> void:
-	var direction := _route_direction(goal)
+	var move := _make_room(_detour_direction(_route_direction(goal)))
+	face_toward(global_position + move, _turn_speed() * delta)
+	_move(move, pace, delta)
+
+
+func _detour_direction(direction: Vector3) -> Vector3:
 	if _detour_left > 0.0:
 		var around := direction.rotated(Vector3.UP, _flank_side * 0.96)
 		if _clear_step(around):
-			direction = around
-	var move := _make_room(direction)
-	face_toward(global_position + move, _turn_speed() * delta)
-	_move(move, pace, delta)
+			return around
+	return direction
 
 
 func _route_direction(goal: Vector3) -> Vector3:
@@ -245,15 +265,18 @@ func _make_room(move: Vector3) -> Vector3:
 		var side := Vector3(-move.z, 0.0, move.x).normalized()
 		if side.dot(to_ally) > 0.05:
 			side = -side
+		var pressure := 1.0 - smoothstep(capsule_radius + float(ally.get("capsule_radius")), ALLY_SPACE, distance)
+		var steer := side * lerpf(0.24, 0.88, pressure)
+		var forward := move * lerpf(0.88, 0.38, pressure)
 		if _clear_step(side):
-			return (move * 0.38 + side * 0.88).limit_length()
+			return (forward + steer).limit_length()
 		if _clear_step(-side):
-			return (move * 0.38 - side * 0.88).limit_length()
+			return (forward - steer).limit_length()
 	return move
 
 
 func _measure_progress(delta: float) -> void:
-	var traveled := _flat(global_position - _last_position).length()
+	var traveled := _flat(global_position - _last_position).dot(_last_drive.normalized())
 	_last_position = global_position
 	if _last_drive.length_squared() < 0.26 or traveled > delta * 0.42:
 		_stuck_time = 0.0

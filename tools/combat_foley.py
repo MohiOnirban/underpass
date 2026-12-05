@@ -123,7 +123,7 @@ def tile_tail(source, rng, amount=0.25):
     return result
 
 
-def foot(rng, brisk):
+def foot(rng, brisk, surface="tile"):
     out = [0.0] * frames(0.26)
     material = rng.uniform(0.89, 1.12)
     toe = rng.uniform(0.042, 0.068) if brisk else rng.uniform(0.057, 0.092)
@@ -135,7 +135,23 @@ def foot(rng, brisk):
     put(out, fabric, 0.018, 0.14 if brisk else 0.09)
     grit = friction(rng, 0.15, 1790, 7500, [(0.063, 0.017, 0.75), (0.092, 0.021, 0.58)])
     put(out, grit, 0.037, rng.uniform(0.06, 0.11))
+    if surface == "stair":
+        # Contact on the ribbed nosing and a short return from the side wall.
+        put(out, modes(0.12, [(468 * material, 0.24, 0.032), (1243 * material, 0.08, 0.023)]), 0.008)
+        put(out, burst(rng, 0.09, 1380, 4400, 0.003, 0.019), toe, 0.11)
+        return tile_tail(out, rng, 0.12)
+    if surface == "deck":
+        put(out, modes(0.22, [(147 * material, 0.34, 0.083), (329 * material, 0.16, 0.047)]), 0.009)
+        return out
+    if surface == "street":
+        return out
     return tile_tail(out, rng, 0.25)
+
+
+def surface_steps():
+    for surface in ("stair", "deck", "street"):
+        for cue, brisk, peak in [("step", False, 0.66), ("sprint", True, 0.72)]:
+            bank(cue + "_" + surface, lambda rng: foot(rng, brisk, surface), 3, peak)
 
 
 def windup(rng):
@@ -354,6 +370,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     bank("step", lambda rng: foot(rng, False), 4, 0.66)
     bank("sprint", lambda rng: foot(rng, True), 4, 0.72)
+    surface_steps()
     bank("windup", windup, 3, 0.59)
     bank("guard", lambda rng: friction(rng, 0.31, 260, 2690, [(0.047, 0.024, 0.57), (0.108, 0.04, 0.63)]),
          2, 0.48)

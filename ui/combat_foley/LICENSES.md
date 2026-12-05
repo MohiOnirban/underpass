@@ -5,6 +5,7 @@ All WAV files in this directory are original UNDERPASS assets by the project con
 | Files | Original source |
 | --- | --- |
 | `step_*`, `sprint_*`, `down_*` | Layered heel and sole transients, grit and garment friction, with baked tile reflections. |
+| `step_stair_*`, `sprint_stair_*`, `*_deck_*`, `*_street_*` | Eighteen surface-specific takes. Metal stair nosings ring briefly, the boarding deck resonates lower, and open pavement has a dry return. |
 | `windup_*`, `guard_*`, `dodge_*`, `evade_*`, `tired_*` | Filtered-noise clothing, skids and breath, reinforced by short floor contact where needed. |
 | `swing_*`, `hit_*`, `block_*`, `parry_*`, `counter_*`, `guard_break_*` | Independent envelopes and spectral layers for hands, knife and baton, with tuned material resonance and short reflections. |
 | `equip_*`, `pickup_*`, `drop_*`, `arrival_*`, `gate_*` | Modal metal and floor transients, handling cloth, contact sequences and rail, motor and latch layers. |

@@ -7,24 +7,26 @@ const Ceramic := preload("res://world/combat_art/weather.gdshader")
 const Masonry := preload("res://world/combat_art/street_finish.gdshader")
 const BrokenConcrete := preload("res://world/environment_art/materials/chipped_concrete/color.jpg")
 const PropCase := preload("res://world/environment_art/props/closed_case.glb")
+const PropCanteen := preload("res://world/environment_art/props/thermos.glb")
+const PropTin := preload("res://world/environment_art/props/rusted_tin.glb")
+const PropUtility := preload("res://world/environment_art/props/utility_box.glb")
 const PropsFabric := preload("res://world/environment_art/materials/denim_fabric_04/normal.jpg")
 const FiredoorTint := Color("753b37")
 const ExitGreen := Color("315448")
-const MAPS := "res://world/environment_art/materials/"
 const STREET_MAPS := "res://core/street_art/"
 
 
 func finishes(level: Node3D) -> void:
-	level._surfaces["screed"] = _paving("chipped_concrete", Color("b1ada6"), true)
-	level._surfaces["chipped"] = _paving("chipped_concrete", Color("a39f97"), false)
-	level._surfaces["tile"] = _ceramic(Color("bcbab0"))
-	level._surfaces["band"] = _ceramic(Color("597589"))
+	level._surfaces["screed"] = _paving(Color("c1beba"), true)
+	level._surfaces["chipped"] = _paving(Color("aba8a1"), false)
+	level._surfaces["tile"] = _ceramic(Color("cdcac3"))
+	level._surfaces["band"] = _ceramic(Color("587d9c"))
 	level._solid("evac_green", ExitGreen)
 	level._solid("alarm_red", FiredoorTint)
 	level._solid("charred_plaster", Color("3b3935"))
-	level._solid("tube", Color("fff5da"), 3.9)
-	level._solid("wall_tube", Color("e4e4d7"), 2.2)
-	level._solid("out_tube", Color("e3decc"), 0.12)
+	level._solid("tube", Color("fff5e4"), 3.75)
+	level._solid("wall_tube", Color("dce8e9"), 2.55)
+	level._solid("out_tube", Color("e0dfda"), 0.06)
 	var asphalt: ShaderMaterial = level._surfaces.asphalt
 	asphalt.set_shader_parameter("neutralize", 0.68)
 	asphalt.set_shader_parameter("moisture", 0.82)
@@ -76,15 +78,16 @@ func _street_finish(color: Texture2D, normal: Texture2D, tint: Color, paint: flo
 	return material
 
 
-func _paving(asset: String, tint: Color, tiled: bool) -> ShaderMaterial:
+func _paving(tint: Color, tiled: bool) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	var path := MAPS + asset
 	material.shader = Limestone
 	material.set_shader_parameter("conditions", Conditions)
-	material.set_shader_parameter("stone_color", load(path + "/color.jpg"))
-	material.set_shader_parameter("stone_normal", load(path + "/normal.jpg"))
-	material.set_shader_parameter("stone_arm", load(path + "/arm.jpg"))
-	material.set_shader_parameter("tile_color", preload("res://world/environment_art/materials/worn_tile_floor/color.jpg"))
+	material.set_shader_parameter("stone_color", BrokenConcrete)
+	material.set_shader_parameter("stone_normal", preload("res://world/environment_art/materials/chipped_concrete/normal.jpg"))
+	material.set_shader_parameter("stone_arm", preload("res://world/environment_art/materials/chipped_concrete/arm.jpg"))
+	material.set_shader_parameter("tile_color", preload("res://world/combat_art/materials/worn_tile_floor/color.jpg"))
+	material.set_shader_parameter("tile_normal", preload("res://world/combat_art/materials/worn_tile_floor/normal.jpg"))
+	material.set_shader_parameter("tile_arm", preload("res://world/combat_art/materials/worn_tile_floor/arm.jpg"))
 	material.set_shader_parameter("tint", tint)
 	material.set_shader_parameter("laid_floor", tiled)
 	return material
@@ -94,9 +97,9 @@ func _ceramic(tint: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = Ceramic
 	material.set_shader_parameter("conditions", Conditions)
-	material.set_shader_parameter("albedo_map", preload("res://world/environment_art/materials/long_white_tiles/color.jpg"))
-	material.set_shader_parameter("normal_map", preload("res://world/environment_art/materials/long_white_tiles/normal.jpg"))
-	material.set_shader_parameter("arm_map", preload("res://world/environment_art/materials/long_white_tiles/arm.jpg"))
+	material.set_shader_parameter("albedo_map", preload("res://world/combat_art/materials/long_white_tiles/color.jpg"))
+	material.set_shader_parameter("normal_map", preload("res://world/combat_art/materials/long_white_tiles/normal.jpg"))
+	material.set_shader_parameter("arm_map", preload("res://world/combat_art/materials/long_white_tiles/arm.jpg"))
 	material.set_shader_parameter("tint", tint)
 	return material
 
@@ -114,6 +117,55 @@ func inside(level: Node3D, parent: Node3D) -> void:
 	_evacuation_stowage(level, parent, Vector3(-4.10, 0, 6.92), 0.33)
 	_dropcloth(level, parent, Vector3(-4.31, 0.52, 10.92), 0.10)
 	_dropcloth(level, parent, Vector3(4.29, 0.50, -13.28), -0.48)
+	_transit_caches(level, parent)
+
+
+func wall_fragments(level: Node3D, parent: Node3D, scar: Vector3) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = int((scar.z + 18.0) * 973.0)
+	var fragment := PrismMesh.new()
+	fragment.material = level._surfaces.chipped
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = fragment
+	instances.instance_count = 19
+	for i in instances.instance_count:
+		var reach := pow(random.randf(), 1.45)
+		var span := random.randf_range(0.5, 1.6)
+		var thickness := random.randf_range(0.014, 0.053)
+		var rotation := Vector3(random.randf_range(-0.25, 0.34), random.randf_range(0.0, TAU), 0.0)
+		var size := Vector3(span * 0.11, thickness, span * random.randf_range(0.046, 0.13))
+		var position := Vector3(scar.x - signf(scar.x) * (0.13 + reach * 0.59), thickness * 0.44,
+			scar.z + random.randf_range(-0.77, 0.77) * (0.36 + reach))
+		instances.set_instance_transform(i, Transform3D(Basis.from_euler(rotation).scaled(size), position))
+	var chips := MultiMeshInstance3D.new()
+	chips.name = "LooseTileAndMortar"
+	chips.multimesh = instances
+	chips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(chips)
+
+
+func _transit_caches(level: Node3D, parent: Node3D) -> void:
+	var post := Node3D.new()
+	post.name = "StreetWardensSupplies"
+	parent.add_child(post)
+	for entry in [
+		[PropUtility, Vector3(4.28, 0.055, -3.54), 1.55, 0.80],
+		[PropCanteen, Vector3(-4.46, 0.01, 5.75), 0.48, 0.93],
+		[PropTin, Vector3(-4.36, 0.015, 5.63), -0.36, 0.76],
+		[PropTin, Vector3(4.44, 0.015, -2.49), 0.66, 0.62],
+	]:
+		var prop: Node3D = entry[0].instantiate()
+		prop.position = entry[1]
+		prop.rotation.y = entry[2]
+		prop.scale = Vector3.ONE * float(entry[3])
+		post.add_child(prop)
+	var card := level._box(post, Vector3(4.72, 1.47, -3.02), Vector3(0.038, 0.43, 0.58), "iron") as MeshInstance3D
+	card.rotation.x = -0.043
+	level._box(card, Vector3(-0.026, 0.0, 0.0), Vector3(0.016, 0.38, 0.52), "cream")
+	level._label(card, "WARDEN POST", Vector3(-0.036, 0.093, 0.0), 0.059, -PI / 2.0, Color("393b3e"))
+	level._label(card, "RETURN LANTERNS\nAT NORTH QUAY", Vector3(-0.037, -0.052, 0.0),
+		0.035, -PI / 2.0, Color("393b3e"))
 
 
 func _trench(level: Node3D, parent: Node3D, at: Vector3, length: float) -> void:

@@ -12,9 +12,14 @@ const ENEMY_LAYER := 8
 const FIGHTER_MASK := WORLD_LAYER | PLAYER_LAYER | ENEMY_LAYER
 const FighterVisual := preload("res://actors/combat_visual.gd")
 const STEP_HEIGHT := 0.25
+const PICKUP_ARM_REACH := 0.82
+const PICKUP_APPROACH_TIME := 0.53
+const EQUIPMENT_TRANSFER_FRACTION := 0.44
 const MAX_STAMINA := 100.0
 const WEAPONS := ["hands", "knife", "baton"]
 const REACH := {"hands": 1.28, "knife": 1.48, "baton": 1.82}
+const SWEEP_ARCS := {"hands": Vector2(0.49, 0.64), "knife": Vector2(0.55, 0.75), "baton": Vector2(0.75, 0.94)}
+const SWEEP_HEIGHT := {"hands": 0.76, "knife": 0.71, "baton": 0.73}
 const DAMAGE := {"hands": 15.0, "knife": 23.0, "baton": 26.0}
 const ATTACKS := ["light", "light2", "heavy", "counter"]
 
@@ -52,14 +57,18 @@ var _odd_light := false
 var _combo_left := 0.0
 var _guard_held := false
 var _parry_left := 0.0
+var _parry_rearm := 0.0
 var _counter_left := 0.0
 var _stamina_delay := 0.0
+var _tired_cue_left := 0.0
 var _sprinting := false
+var _sprint_exhausted := false
 var _dodge_heading := Vector3.ZERO
 var _stride_distance := 0.0
 var _queued_equipment := ""
 var _employing := ""
 var _pickup_queued := false
+var _pickup_approach_left := 0.0
 var pickup_point := Vector3.INF
 var seasoned := false
 
@@ -126,7 +135,7 @@ func try_attack(heavy: bool) -> bool:
 	var counter := _counter_left > 0.0
 	var cost := 8.0 if counter else (24.0 if heavy else 11.0)
 	if stamina < cost:
-		cue.emit("tired", global_position)
+		_cue_tired()
 		return false
 	var strike := "heavy" if heavy else ("light2" if _odd_light and _combo_left > 0.0 else "light")
 	if counter:
@@ -151,7 +160,7 @@ func try_dodge(direction: Vector3) -> bool:
 	if not active or hp <= 0.0 or (is_busy() and action != "parry"):
 		return false
 	if stamina < 22.0:
-		cue.emit("tired", global_position)
+		_cue_tired()
 		return false
 	direction.y = 0.0
 	_dodge_heading = direction.normalized() if direction.length_squared() > 0.01 else -global_basis.z
@@ -169,7 +178,9 @@ func set_guard(held: bool) -> void:
 	if is_busy():
 		return
 	if _guard_held:
-		_parry_left = 0.16 if role == "civilian" else 0.0
+		_parry_left = 0.16 if role == "civilian" and _parry_rearm <= 0.0 else 0.0
+		if _parry_left > 0.0:
+			_parry_rearm = 0.25
 		_enter_action("guard", 0.0)
 		cue.emit("guard", global_position)
 	else:
@@ -184,11 +195,6 @@ func set_weapon(id: String) -> void:
 		weapon = id
 		return
 	if action == "down":
-		return
-	if action == "pickup" and _phase_elapsed < _duration * 0.44:
-		_employing = id
-		if is_instance_valid(_visual):
-			_visual.equip(id)
 		return
 	_queued_equipment = id
 	if not is_busy():
@@ -209,6 +215,12 @@ func show_pickup(id: String = "", at := Vector3.INF) -> void:
 			_start_equipment()
 
 
+func update_pickup_target(at: Vector3) -> void:
+	if action == "pickup" and at.is_finite():
+		pickup_point = at
+		_visual.set_pickup_target(pickup_point)
+
+
 func _physics_process(delta: float) -> void:
 	if not active:
 		if action == "down" and is_instance_valid(_visual) and _phase_elapsed < 1.24:
@@ -223,15 +235,15 @@ func _physics_process(delta: float) -> void:
 	var previous_time := _phase_elapsed
 	_phase_elapsed += delta
 	_parry_left = maxf(0.0, _parry_left - delta)
+	_parry_rearm = maxf(0.0, _parry_rearm - delta)
 	_counter_left = maxf(0.0, _counter_left - delta)
 	_combo_left = maxf(0.0, _combo_left - delta)
+	_tired_cue_left = maxf(0.0, _tired_cue_left - delta)
 	_move_body(delta)
 	if action in ATTACKS:
 		_advance_attack(before, previous_time)
-	elif not _employing.is_empty() and _phase_elapsed >= _duration * 0.44:
-		weapon = _employing
-		_employing = ""
-		equipped.emit(weapon)
+	elif _pickup_approach_left > 0.0:
+		_advance_pickup_approach(delta)
 	if _duration > 0.0 and _phase_elapsed >= _duration and action != "down":
 		_enter_action("guard" if _guard_held else "idle", 0.0)
 	if not is_busy() and (not _queued_equipment.is_empty() or _pickup_queued):
@@ -242,15 +254,34 @@ func _physics_process(delta: float) -> void:
 		stamina = minf(MAX_STAMINA, stamina + recovery * delta)
 	var travel := global_position - before
 	travel.y = 0.0
+	var speed := travel.length() / delta
+	var local_direction := global_basis.inverse() * travel.normalized()
 	if is_instance_valid(_visual):
-		_visual.motion(travel.length() / delta, delta, global_basis.inverse() * travel.normalized())
+		_visual.set_locomotion_grounded(is_on_floor())
+		_visual.motion(speed, delta, local_direction)
+	# The wrist now carries the pose for this physics tick. Transfer ownership
+	# only after that pose is visible, so the floor and held models agree.
+	if action in ["pickup","equip"] and _duration > 0.0 and not _employing.is_empty() and _phase_elapsed >= _duration * EQUIPMENT_TRANSFER_FRACTION:
+		weapon = _employing
+		_employing = ""
+		_visual.transfer_weapon(weapon)
+		equipped.emit(weapon)
 	if is_on_floor() and not is_busy() and travel.length_squared() > 0.00002:
 		_stride_distance += travel.length()
-		var stride := 1.12 if _sprinting else 0.82
+		var stride := _footstep_spacing(speed, local_direction)
 		if _stride_distance >= stride:
 			_stride_distance -= stride
 			cue.emit("sprint" if _sprinting else "step", global_position)
 	_intent = Vector3.ZERO
+
+
+func _footstep_spacing(speed: float, local_direction: Vector3) -> float:
+	var spacing := 1.255 if speed >= 2.7 and action == "idle" else 0.67
+	if local_direction.z < -0.40:
+		spacing = 0.465
+	elif absf(local_direction.x) > 0.80:
+		spacing = 0.51
+	return spacing * (1.1 if role == "heavy" else 1.0)
 
 
 func _attack_timing(strike: String) -> Vector3:
@@ -266,10 +297,15 @@ func _attack_timing(strike: String) -> Vector3:
 
 func _move_body(delta: float) -> void:
 	var desired := _intent
+	if stamina >= 15.0:
+		_sprint_exhausted = false
 	_sprinting = action == "idle" and role == "civilian" and desired.length() > 3.7
 	if _sprinting:
-		if stamina <= 5.0:
-			desired = desired.limit_length(3.05)
+		if stamina <= 5.0 or _sprint_exhausted:
+			if not _sprint_exhausted:
+				_sprint_exhausted = true
+				_cue_tired()
+			desired = desired.limit_length(2.4)
 			_sprinting = false
 		else:
 			_spend_stamina(9.5 * delta)
@@ -278,11 +314,18 @@ func _move_body(delta: float) -> void:
 		var lift_off := _windup * 0.58
 		var step := smoothstep(lift_off, _windup, _phase_elapsed)
 		step *= 1.0 - smoothstep(_windup, _contact_end + 0.06, _phase_elapsed)
-		desired = desired * 0.22 + global_basis.z * step * (2.35 if _strike_heavy else 1.7)
-	elif action == "pickup" and pickup_point.is_finite():
+		var forward := global_basis.z
+		var approach := maxf(0.0, desired.dot(forward)) * (1.0 - smoothstep(_windup, _contact_end, _phase_elapsed))
+		desired = forward * (approach * 0.22 + step * (2.35 if _strike_heavy else 1.7))
+	elif _pickup_approach_left > 0.0:
+		face_toward(pickup_point, 10.0 * delta)
 		var toward := pickup_point - global_position
 		toward.y = 0.0
-		desired = toward.normalized() * clampf((toward.length() - 0.41) * 3.2, 0, 1.4)
+		desired = toward.normalized() * clampf((toward.length() - 0.64) * 6.4, 0.0, 2.1)
+	elif action == "pickup" and pickup_point.is_finite():
+		if _phase_elapsed < _duration * EQUIPMENT_TRANSFER_FRACTION and _pickup_distance() > 0.12:
+			face_toward(pickup_point,13.0*delta)
+		desired = Vector3.ZERO
 	elif action == "dodge":
 		var fraction := _phase_elapsed / _duration
 		desired = _dodge_heading * 6.1 * (1.0 - smoothstep(0.15, 0.98, fraction))
@@ -339,11 +382,11 @@ func _try_step(motion: Vector3) -> void:
 
 func _advance_attack(before: Vector3, previous_time: float) -> void:
 	attack_progress = clampf(_phase_elapsed / _duration, 0.0, 1.0)
-	if previous_time < _windup and _phase_elapsed >= _windup:
-		cue.emit("swing", global_position + Vector3.UP * 1.1)
 	if _phase_elapsed < _windup:
 		return
 	attack_phase = "active" if _phase_elapsed <= _contact_end else "recovery"
+	if previous_time < _windup:
+		cue.emit("swing", global_position + Vector3.UP * (capsule_height * 0.68))
 	if not _strike_resolved and previous_time <= _contact_end:
 		_sweep_attack(before, previous_time)
 
@@ -352,7 +395,8 @@ func _sweep_attack(before: Vector3, previous_time: float) -> void:
 	var span := _contact_end - _windup
 	var start := clampf((previous_time - _windup) / span, 0.0, 1.0)
 	var finish := clampf((_phase_elapsed - _windup) / span, 0.0, 1.0)
-	var arc := 0.94 if _strike_heavy else (0.77 if weapon == "baton" else 0.61)
+	var arcs: Vector2 = SWEEP_ARCS[weapon]
+	var arc := arcs.y if _strike_heavy else arcs.x
 	var samples := maxi(1, ceili((finish - start) * arc * 2.0 / 0.11))
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.new()
@@ -361,6 +405,7 @@ func _sweep_attack(before: Vector3, previous_time: float) -> void:
 	query.hit_from_inside = true
 	var sweep_direction := -1.0 if action == "light2" else 1.0
 	var extent := attack_reach(_strike_heavy) - 0.30
+	var height := capsule_height * float(SWEEP_HEIGHT[weapon])
 	for index in range(samples + 1):
 		var fraction := lerpf(start, finish, float(index) / float(samples))
 		var sample_time := lerpf(_windup, _contact_end, fraction)
@@ -368,9 +413,12 @@ func _sweep_attack(before: Vector3, previous_time: float) -> void:
 		var root := before.lerp(global_position, clampf(movement, 0.0, 1.0))
 		var heading := global_basis.z.rotated(Vector3.UP, lerpf(-arc, arc, fraction) * sweep_direction)
 		var center := root + Vector3.UP * (capsule_height * 0.62)
-		for height in [0.0, -0.24, 0.23]:
+		# The active edge is shorter near the windup and follow-through poses.
+		var tip := root + heading * (extent - 0.13 * absf(2.0 * fraction - 1.0))
+		tip.y += height + (lerpf(0.12, -0.10, fraction) if _strike_heavy else 0.0)
+		for vertical_tolerance in [0.0, -0.16, 0.14]:
 			query.from = center
-			query.to = center + heading * extent + Vector3.UP * float(height)
+			query.to = tip + Vector3.UP * float(vertical_tolerance)
 			var contact := space.intersect_ray(query)
 			var victim = contact.get("collider")
 			if victim == null or not victim.has_method("_receive_strike"):
@@ -451,7 +499,8 @@ func _take_recoil(from: CharacterBody3D, seconds: float, force: float) -> void:
 	_parry_left = 0.0
 	var interrupted_equip := not _employing.is_empty()
 	if interrupted_equip:
-		_queued_equipment = "" if action == "pickup" and pickup_point.is_finite() else _employing
+		if action != "pickup" and _queued_equipment.is_empty():
+			_queued_equipment = _employing
 		_employing = ""
 	if hp <= 0.0:
 		collision_layer = 0
@@ -469,6 +518,12 @@ func _spend_stamina(amount: float) -> void:
 	_stamina_delay = 0.48
 
 
+func _cue_tired() -> void:
+	if _tired_cue_left <= 0.0:
+		_tired_cue_left = 0.32
+		cue.emit("tired", global_position + Vector3.UP)
+
+
 func _start_equipment() -> void:
 	if _queued_equipment == weapon and not _pickup_queued:
 		_queued_equipment = ""
@@ -478,9 +533,33 @@ func _start_equipment() -> void:
 	_employing = _queued_equipment
 	_queued_equipment = ""
 	_parry_left = 0.0
+	if next == "pickup" and pickup_point.is_finite() and _pickup_distance() > PICKUP_ARM_REACH:
+		_pickup_approach_left = PICKUP_APPROACH_TIME
+		_enter_action("pickup", 0.0)
+		return
+	_begin_hand_transfer(next)
+
+
+func _pickup_distance() -> float:
+	var offset := pickup_point - global_position
+	return Vector2(offset.x, offset.z).length()
+
+
+func _advance_pickup_approach(delta: float) -> void:
+	_pickup_approach_left = maxf(0.0, _pickup_approach_left - delta)
+	if _pickup_distance() <= PICKUP_ARM_REACH:
+		_pickup_approach_left = 0.0
+		_begin_hand_transfer("pickup")
+	elif _pickup_approach_left <= 0.0:
+		# The director releases the claim when there is no active reach.
+		_employing = ""
+		_enter_action("guard" if _guard_held else "idle", 0.0)
+
+
+func _begin_hand_transfer(next: String) -> void:
+	if next == "pickup":
+		_visual.set_pickup_target(pickup_point)
 	_enter_action(next, 0.63 if next == "pickup" else 0.43)
-	if is_instance_valid(_visual) and not _employing.is_empty():
-		_visual.equip(_employing)
 	cue.emit(next, global_position)
 
 
@@ -488,8 +567,13 @@ func _enter_action(next: String, duration: float, direction := Vector3.ZERO) -> 
 	action = next
 	_phase_elapsed = 0.0
 	_duration = duration
+	if next != "pickup":
+		_pickup_approach_left = 0.0
 	if next not in ATTACKS:
 		attack_phase = ""
 		attack_progress = 0.0
 	if is_instance_valid(_visual):
-		_visual.perform(next, duration, direction)
+		if next in ATTACKS:
+			_visual.perform_attack(next, duration, _windup / duration, _contact_end / duration)
+		else:
+			_visual.perform("idle" if _pickup_approach_left > 0.0 else next, duration, direction)

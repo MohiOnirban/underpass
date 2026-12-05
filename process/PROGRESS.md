@@ -64,3 +64,9 @@ The final signed PCK passed all 981 input checks. Its full graphical crossing co
 
 ## 2026-12-05 08:20 CST (Asia/Shanghai)
 Published [The Last Ferry RC1](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc1) from commit 9368b70. GitHub reports the same full SHA-256 digests as the tested 237,029,035-byte Mac ZIP and the 175,583,715-byte stereo recording. Anonymous HTTP range requests returned 206 for both assets and matched the local file headers.
+
+## 2026-12-05 11:32 CST (Asia/Shanghai)
+Fetched the story art release tag and replayed the signed combat RC1 on the M1. A new Metal traversal film and per-tick rig trace captured 790 physics samples. RC1's clear views passed the silhouette check, but the ordinary 3.05 m/s movement outpaced the authored walk, the camera had a fixed boom, and the floor item spawned at a generic torso offset. Began a dedicated motion, combat and environment pass. The revised source and art have not yet been accepted against the final gate.
+
+## 2026-12-05 11:53 CST (Asia/Shanghai)
+The three rigs now have captured locomotion and 34 clips each. A repeated input study on Metal measured opposite arm and leg phasing during sprint (correlation −0.893, previously +0.462), with median support-ankle speed falling from 1.42 to 0.81 m/s at the same 4.60 m/s travel speed. The first fight exposed a 14 cm handoff jump in an intermediate pass. The updated pickup follows the real floor handle through the wrist pose and respects interruptions. Physical release, stakeout, evasive escape and story regressions have passed on source. Native 2K floor/wall materials and primary cast shadows have been reviewed against both earlier releases. The candidate still needs final character finishes, package QA, frame timings and public downloads.

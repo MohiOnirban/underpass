@@ -6,6 +6,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 from assemble import aim, plant_foot, rotate_global
+from combat_capture import pose_capture
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class Pose:
     right_hand: tuple = (-0.25, -0.09, 1.02)
     grip: tuple = (0.10, 0.10)
     look: float = 0.0
+    weapon_line: tuple | None = None
 
 
 READY = Pose(
@@ -34,7 +36,7 @@ GUARD = replace(
 )
 
 
-def arm_targets(rig, side, target, grip):
+def arm_targets(rig, side, target, grip, weapon_line=None):
     sign = 1 if side == 'l' else -1
     wrist = Vector(target)
     upper = rig.pose.bones['upperarm_' + side]
@@ -52,15 +54,24 @@ def arm_targets(rig, side, target, grip):
     aim(rig, 'upperarm_' + side, 'lowerarm_' + side, elbow - start)
     aim(rig, 'lowerarm_' + side, 'hand_' + side, start + reach * ray - elbow)
     palm = (hand.head - fore.head).normalized()
-    aim(rig, 'hand_' + side, 'middle_01_' + side, palm + Vector((-sign * 0.08, -0.14, -0.04)))
+    fingers = palm + Vector((-sign * 0.08, -0.14, -0.04))
+    if weapon_line is not None:
+        direction = Vector(weapon_line).normalized()
+        fingers = fingers.lerp(Vector((-sign * 0.13, -0.36, -0.88)), 0.43)
+        fingers -= direction * fingers.dot(direction)
+        if fingers.length_squared < 0.025:
+            fingers = Vector((-sign * 0.5, 0.0, -0.85))
+            fingers -= direction * fingers.dot(direction)
+    aim(rig, 'hand_' + side, 'middle_01_' + side, fingers)
     # Keep the side of the hand turned toward the body with relaxed fingers.
     width = rig.pose.bones['index_01_' + side].head - rig.pose.bones['pinky_01_' + side].head
     axis = (rig.pose.bones['middle_01_' + side].head - hand.head).normalized()
-    reference = Vector((0.0, -0.68, 0.62 + (0.2 if grip > 0.5 else 0)))
+    reference = (Vector(weapon_line) if weapon_line is not None else
+                 Vector((0.0, -0.68, 0.62 + (0.2 if grip > 0.5 else 0))))
     projected = (reference - axis * reference.dot(axis)).normalized()
     width = (width - axis * width.dot(axis)).normalized()
     tilt = math.atan2(axis.dot(width.cross(projected)), width.dot(projected))
-    rotate_global(rig, 'hand_' + side, axis, tilt * 0.87)
+    rotate_global(rig, 'hand_' + side, axis, tilt * (1.0 if weapon_line is not None else 0.87))
     articulate_hand(rig, side, grip)
 
 
@@ -130,7 +141,7 @@ def build_pose(rig, state, role):
         if role == 'heavy':
             x *= 1.13
             z += 0.015
-        arm_targets(rig, side, (x, y, z), grip)
+        arm_targets(rig, side, (x, y, z), grip, state.weapon_line if side == 'r' else None)
     bpy.context.view_layer.update()
 
 
@@ -158,7 +169,7 @@ def gait(phase, clip, role):
             lift = math.sin(swing * math.pi) ** 1.3 * (0.144 if running else 0.084)
         return (axis[0] * stride + sign * (0.10 if lateral else 0.029), axis[1] * stride, lift)
 
-    rotation = math.sin(phase * math.tau)
+    rotation = math.sin(phase * math.tau - 0.4)
     bob = 0.5 - 0.5 * math.cos(phase * math.tau * 2)
     elbow = 0.092 if running else 0.16
     fore = 0.17 if running else 0.13
@@ -167,14 +178,16 @@ def gait(phase, clip, role):
     if lateral:
         height += 0.11
         fore *= 0.42
+    left_foot = foot(phase, 1)
+    right_foot = foot(phase + 0.5, -1)
     return Pose(
         lower=-0.102 + (bob * 0.043 if running else bob * 0.022),
         lean=lean, yaw=0.17 * rotation, roll=0.079 * rotation + axis[0] * 0.12,
         shift=(rotation * (0.026 if not lateral else 0.045), -0.105 if running else -0.038),
-        left_foot=foot(phase, 1), right_foot=foot(phase + 0.5, -1),
-        left_hand=(0.29 - elbow * 0.26, -0.16 + rotation * fore, height - rotation * 0.058),
-        right_hand=(-0.30 + elbow * 0.25, -0.16 - rotation * fore, height + rotation * 0.065),
-        grip=(0.30, 0.69),
+        left_foot=left_foot, right_foot=right_foot,
+        left_hand=(0.29 - elbow * 0.26, -0.11 + right_foot[1] * fore, height - rotation * 0.026),
+        right_hand=(-0.30 + elbow * 0.25, -0.11 + left_foot[1] * fore, height + rotation * 0.029),
+        grip=(0.21, 0.24 if role == 'civilian' else 0.75),
     )
 
 
@@ -197,50 +210,53 @@ def idle(phase, role):
 
 
 def attack(which, gear, role):
-    left = which == 'light2'
-    strong = which in ('heavy', 'counter')
-    weight = 1.18 if role == 'heavy' else 1
-    if left and gear == 'hands':
-        windup = replace(READY, yaw=0.48, shift=(0.042, 0.01), left_hand=(0.32, -0.019, 1.26))
-        strike = replace(
-            READY, lower=-0.11, lean=0.32, yaw=-0.62, shift=(0.012, -0.14),
-            left_hand=(-0.04, -0.79, 1.36), right_hand=(-0.17, -0.19, 1.24),
-            left_foot=(0.048, -0.38, 0.0), right_foot=(-0.047, 0.14, 0.0),
-        )
-    elif strong:
-        windup = replace(
-            READY, lower=-0.071, lean=-0.08, yaw=-0.95 * weight, roll=0.22,
-            shift=(-0.038, 0.056),
-            right_hand=(-0.26, 0.02, 1.63 if gear == 'baton' else 1.47),
-            left_hand=(0.18, -0.31, 1.32),
-        )
-        strike = replace(
-            READY, lower=-0.16, lean=0.46, yaw=0.88 * weight, roll=-0.26,
-            shift=(0.046, -0.18),
-            right_hand=(0.19, -0.81, 1.32 if gear == 'baton' else 1.27),
-            left_hand=(0.28, -0.045, 1.07), left_foot=(0.093, -0.40, 0.0),
-        )
-    else:
-        windup = replace(
-            READY, lower=-0.086, yaw=-0.59, shift=(-0.038, 0.028),
-            right_hand=(-0.31, -0.035, 1.19 if gear == 'knife' else 1.32),
-        )
-        strike = replace(
-            READY, lower=-0.105, lean=0.29, yaw=0.41 if not left else 0.72,
-            shift=(0.018, -0.126),
-            right_hand=(0.04 if not left else 0.27, -0.77, 1.22 if gear == 'knife' else 1.35),
-            left_hand=(0.27, -0.15, 1.18), left_foot=(0.047, -0.32, 0.0),
-        )
-    if gear != 'hands':
-        windup = replace(windup, grip=(0.43, 0.95))
-        strike = replace(strike, grip=(0.41, 0.95))
-    start = replace(READY, grip=(0.55, 0.90)) if gear != 'hands' else READY
-    recoil = replace(
-        strike, lower=strike.lower + 0.032, yaw=strike.yaw * 0.71,
-        left_hand=tuple((a + b) * 0.5 for a, b in zip(strike.left_hand, start.left_hand)),
-        right_hand=tuple((a + b) * 0.5 for a, b in zip(strike.right_hand, start.right_hand)),
+    reverse = which == 'light2'
+    heavy = which == 'heavy'
+    counter = which == 'counter'
+    armed = gear != 'hands'
+    swing = -1 if reverse else 1
+    lead = 'left' if reverse and not armed else 'right'
+    off = 'right' if lead == 'left' else 'left'
+    mass = 1.08 if role == 'heavy' else 1.0
+    chest = 1.21 if gear == 'knife' else 1.28
+    reach = 0.67 if armed else 0.76
+    width = {'hands': 0.23, 'knife': 0.34, 'baton': 0.43}[gear] + (0.075 if heavy else 0.0)
+    start = replace(READY, grip=(0.53, 0.94), weapon_line=(0.22, -0.54, 0.8)) if armed else READY
+    windup = replace(
+        start, lower=-0.10 if heavy else -0.079, lean=-0.11 if heavy else 0.065,
+        yaw=-swing * (0.95 if heavy else 0.55) * mass, roll=(0.15 if heavy else 0.10) * swing,
+        shift=(-0.067 * swing, 0.039 if heavy else 0.009),
+        weapon_line=(-0.54 * swing, 0.45, 0.71) if armed else None,
+        **{lead + '_hand': (-swing * (0.29 if reverse and armed else 0.38), 0.08 if heavy else -0.015,
+                            chest + (0.29 if heavy else 0.02))},
     )
-    return [(0.0, start), (0.29, windup), (0.48, strike), (0.59, recoil), (0.79, start), (1.0, start)]
+    planting = replace(windup, left_foot=(0.050, -0.25, 0.052), lower=-0.098)
+    entry = replace(
+        start, lower=-0.106, lean=0.22, yaw=-swing * 0.27, roll=0.04 * swing,
+        shift=(-0.03 * swing, -0.066), left_foot=(0.056, -0.33, 0.0),
+        weapon_line=(-0.75 * swing, -0.63, 0.19) if armed else None,
+        **{lead + '_hand': (-width * swing, -reach * 0.71, chest + (0.11 if heavy else 0.035))},
+    )
+    contact = replace(
+        entry, lower=-0.13 if heavy else -0.103, lean=0.39 if heavy else 0.28,
+        yaw=swing * (0.56 if heavy else 0.31), roll=-swing * 0.128,
+        shift=(swing * 0.027, -0.139 if heavy else -0.111),
+        weapon_line=(0.08 * swing, -1.0, -0.11 if heavy else 0.14) if armed else None,
+        **{lead + '_hand': (-swing * 0.032, -reach, chest),
+           off + '_hand': (0.27 if off == 'left' else -0.27, -0.20, 1.24)},
+    )
+    follow = replace(
+        contact, lower=-0.15 if heavy else -0.112, yaw=swing * (0.91 if heavy else 0.61) * mass,
+        roll=-swing * 0.22, shift=(swing * 0.060, -0.13),
+        weapon_line=(swing * 0.90, -0.41, -0.28 if heavy else -0.02) if armed else None,
+        **{lead + '_hand': (swing * width, -reach * 0.71, chest - (0.17 if heavy else 0.05))},
+    )
+    release = replace(
+        start, lower=-0.066, yaw=start.yaw + swing * 0.17, shift=(swing * 0.018, -0.042),
+        left_foot=(0.055, -0.29, 0.030),
+    )
+    return [(0.0, start), (0.24 if counter else 0.29, windup), (0.35, planting), (0.42, entry),
+            (0.505, contact), (0.59, follow), (0.72, release), (0.93, start), (1.0, start)]
 
 
 def evade(direction):
@@ -318,21 +334,21 @@ def _write_keys(rig, frame):
             bone.keyframe_insert('location', frame=frame, group=bone.name)
 
 
-def author(rig, role):
+def author(rig, role, captures=None):
     for action in list(bpy.data.actions):
         bpy.data.actions.remove(action)
     animation = rig.animation_data_create()
     armed_actions = {
-        which + gear: (30 if which == 'heavy' else 21, attack(which, gear.lstrip('_') or 'hands', role))
+        which + gear: (40, attack(which, gear.lstrip('_') or 'hands', role))
         for which in ('light', 'light2', 'heavy', 'counter')
         for gear in ('', '_knife', '_baton')
     }
     hit, stumble, catch, floor = reactions()
     receive = replace(hit, lean=-0.16, yaw=0.25, right_foot=READY.right_foot)
     gather = replace(
-        READY, lower=-0.52, lean=0.94, yaw=-0.46, roll=-0.39, shift=(-0.095, -0.08), look=0.39,
-        left_hand=(0.29, -0.33, 0.65), right_hand=(-0.085, -0.56, 0.16),
-        left_foot=(0.035, -0.30, 0.015), right_foot=(-0.074, 0.19, 0.015), grip=(0.24, 0.76),
+        READY, lower=-0.56, lean=0.79, yaw=-0.36, roll=-0.21, shift=(-0.055, -0.07), look=0.68,
+        left_hand=(0.23, -0.19, 0.64), right_hand=(-0.067, -0.61, 0.104),
+        left_foot=(0.030, -0.29, 0.0), right_foot=(-0.060, 0.18, 0.0), grip=(0.24, 0.12),
     )
     get_up = replace(gather, lower=-0.26, lean=0.59, right_hand=(-0.25, -0.38, 0.72))
     belt = replace(
@@ -341,17 +357,30 @@ def author(rig, role):
     )
     actions = armed_actions | {
         'guard': (9, [(0.0, READY), (0.48, replace(GUARD, lower=-0.091)), (1.0, GUARD)]),
+        'guard_hit': (18, [(0.0, GUARD),
+                           (0.18, replace(GUARD, lower=-0.13, lean=0.044, yaw=0.16, roll=0.13,
+                                          shift=(0.015, 0.055), left_hand=(0.11, -0.23, 1.46))),
+                           (0.53, replace(GUARD, lower=-0.11, lean=0.22)), (1.0, GUARD)]),
         'parry': (15, [(0.0, GUARD), (0.28, replace(GUARD, left_hand=(0.29, -0.48, 1.46))),
                        (0.56, replace(GUARD, yaw=0.32, right_hand=(-0.27, -0.36, 1.38))), (1.0, READY)]),
-        'hit': (17, [(0.0, READY), (0.23, hit), (0.51, receive), (1.0, READY)]),
+        'hit': (25, [(0.0, READY), (0.14, hit), (0.39, receive),
+                     (0.72, replace(READY, lower=-0.113, lean=0.24, shift=(-0.016, 0.013))), (1.0, READY)]),
         'dodge': (22, evade((0, -1))), 'dodge_back': (22, evade((0, 1))),
         'dodge_l': (22, evade((1, 0))), 'dodge_r': (22, evade((-1, 0))),
-        'pickup': (28, [(0.0, READY), (0.20, get_up), (0.44, gather), (0.58, gather), (0.83, get_up), (1.0, READY)]),
+        'pickup': (32, [(0.0, READY), (0.20, get_up), (0.44, gather),
+                        (0.57, replace(gather, lower=-0.52, right_hand=(-0.113, -0.48, 0.22), grip=(0.25, 0.94))),
+                        (0.81, replace(get_up, grip=(0.25, 0.94))), (1.0, READY)]),
         'equip': (21, [(0.0, READY), (0.20, belt), (0.45, belt),
                       (0.69, replace(READY, right_hand=(-0.28, -0.12, 1.0))), (1.0, READY)]),
     }
-    samples = (0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1)
+    samples = tuple(frame / 24 for frame in range(25))
+    captures = captures or {}
     for clip, frames in [('walk', 24), ('run', 22), ('backstep', 26), ('side_l', 26), ('side_r', 26)]:
+        if clip in captures:
+            actions[clip] = (len(captures[clip].frames) - 1, [])
+            if clip != 'run':
+                actions['guard_' + clip] = actions[clip]
+            continue
         actions[clip] = (frames, [(phase, gait(phase, clip, role)) for phase in samples])
         if clip != 'run':
             guard_steps = []
@@ -372,7 +401,14 @@ def author(rig, role):
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
         animation.action = action
-        if name == 'down':
+        if name.removeprefix('guard_') in captures:
+            clip = name.removeprefix('guard_')
+            guarded = name.startswith('guard_')
+            for frame in range(frames + 1):
+                pose_capture(rig, captures[clip], frame, clip, guarded, role,
+                             GUARD if guarded else Pose(), build_pose, articulate_hand)
+                _write_keys(rig, 1 + frame)
+        elif name == 'down':
             for phase, state, settle in [(0.0, READY, 0.0), (0.20, hit, 0.0), (0.39, stumble, 0.0),
                                          (0.57, catch, 0.0), (0.70, floor, 0.68), (0.91, floor, 1.0), (1.0, floor, 1.03)]:
                 fall_to_floor(rig, state, settle, role)

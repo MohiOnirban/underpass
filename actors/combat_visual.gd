@@ -6,9 +6,14 @@ const MODELS := {
 	"standard": preload("res://actors/combat_art/standard.glb"),
 	"heavy": preload("res://actors/combat_art/heavy.glb"),
 }
+const CYCLE_DISTANCE := {"walk": 1.342, "run": 2.514, "backstep": 0.932, "side_l": 1.02, "side_r": 1.02}
+const STRIKES := ["light", "light2", "heavy", "counter"]
+const HANDOFF_FRACTION := 0.44
 
 var _model: Node3D
+var _face := preload("res://actors/combat_face.gd").new()
 var _player: AnimationPlayer
+var _rig: Skeleton3D
 var _grip: BoneAttachment3D
 var _grip_pose: Transform3D
 var _belt: BoneAttachment3D
@@ -20,12 +25,45 @@ var _action := "idle"
 var _age := 0.0
 var _duration := 0.0
 var _playing := ""
+var _windup_fraction := 0.0
+var _contact_end_fraction := 0.0
+var _direction := Vector3.ZERO
+var _gait_phase := 0.0
+var _stride_scale := 1.0
+var _moving := false
+var _running := false
+var _grounded := true
+var _pickup_target := Vector3.INF
+var _pickup_basis := Basis.IDENTITY
+var _pickup_basis_valid := false
+var _pickup_twist := Quaternion.IDENTITY
+var _pickup_transferred := false
+var _heading := INF
+var _reach_arm: Vector3i
+var _spine: int
+var _hips: int
+var _feet: Array[Foot] = []
+var _sole_ray := PhysicsRayQueryParameters3D.new()
 var _wardrobe: Array[MeshInstance3D] = []
+
+
+class Foot:
+	var leg: Vector3i
+	var ball: int
+	var anchor := Vector3.INF
+	var weight := 0.0
+	var airborne := true
+
+	func _init(rig: Skeleton3D, side: String) -> void:
+		leg = Vector3i(rig.find_bone("thigh_" + side),
+			rig.find_bone("calf_" + side), rig.find_bone("foot_" + side))
+		ball = rig.find_bone("ball_" + side)
 
 
 func setup(role: String) -> void:
 	_model = MODELS.get(role, MODELS.civilian).instantiate() as Node3D
 	add_child(_model)
+	_face.bind(_model, get_parent(), role)
 	for piece: MeshInstance3D in _model.find_children("*","MeshInstance3D",true,false):
 		# At a distance a belt clip occupies less than a pixel, but each shadowed
 		# light would otherwise submit a draw. Retain the clothing/body silhouette.
@@ -37,15 +75,21 @@ func setup(role: String) -> void:
 		if role != "civilian": _wardrobe.append(piece)
 	_player = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	var rig := _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	_rig = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	_feet = [Foot.new(_rig, "l"), Foot.new(_rig, "r")]
+	_reach_arm = Vector3i(_rig.find_bone("upperarm_r"), _rig.find_bone("lowerarm_r"), _rig.find_bone("hand_r"))
+	_spine = _rig.find_bone("spine_02")
+	_hips = _rig.find_bone("pelvis")
+	_stride_scale = _rig.get_bone_global_rest(_hips).origin.y / 0.9233
+	_sole_ray.collision_mask = 1
 	_grip = BoneAttachment3D.new()
 	_grip.name = "RightGrip"
 	_grip.bone_name = "hand_r"
-	rig.add_child(_grip)
-	var hand := rig.get_bone_global_rest(rig.find_bone("hand_r"))
-	var index := rig.get_bone_global_rest(rig.find_bone("index_01_r")).origin
-	var middle := rig.get_bone_global_rest(rig.find_bone("middle_01_r")).origin
-	var pinky := rig.get_bone_global_rest(rig.find_bone("pinky_01_r")).origin
+	_rig.add_child(_grip)
+	var hand := _rig.get_bone_global_rest(_rig.find_bone("hand_r"))
+	var index := _rig.get_bone_global_rest(_rig.find_bone("index_01_r")).origin
+	var middle := _rig.get_bone_global_rest(_rig.find_bone("middle_01_r")).origin
+	var pinky := _rig.get_bone_global_rest(_rig.find_bone("pinky_01_r")).origin
 	var palm := (middle - hand.origin).normalized()
 	var across := (index - pinky).normalized()
 	var palm_normal := across.cross(palm).normalized()
@@ -56,45 +100,211 @@ func setup(role: String) -> void:
 		_belt = BoneAttachment3D.new()
 		_belt.name = "EquipmentBelt"
 		_belt.bone_name = "pelvis"
-		rig.add_child(_belt)
+		_rig.add_child(_belt)
 	_play("idle", 0.0, 1.0)
 
 
 func motion(speed: float, delta: float, local_direction: Vector3 = Vector3.ZERO) -> void:
+	var previous := _age
 	if _action != "idle":
 		_age += delta
-		if _staged_weapon != "" and _age >= _duration * 0.44:
-			_apply_weapon(_staged_weapon)
-			_staged_weapon = ""
-		if _duration > 0.0 and _age >= _duration and _action not in ["guard", "down"]:
+		if _staged_weapon != "" and _age >= _duration * HANDOFF_FRACTION:
+			transfer_weapon(_staged_weapon)
+		if _action == "guard_hit" and _age >= _duration:
+			_action = "guard"
+		elif _duration > 0.0 and previous >= _duration and _action not in ["guard", "down"]:
 			_action = "idle"
+	var clip := ""
 	if _action in ["idle", "guard"]:
-		var clip := "idle"
-		if speed > 0.16:
-			if local_direction.z < -0.40 and _player.has_animation("backstep"):
-				clip = "backstep"
-			elif absf(local_direction.x) > 0.80 and _player.has_animation("side_l"):
-				clip = "side_l" if local_direction.x > 0 else "side_r"
-			else:
-				clip = "run" if speed > 3.25 and _action == "idle" else "walk"
-		var baseline := 4.2 if clip == "run" else (1.88 if clip == "walk" else 1.22)
-		var rate := 1.0 if clip == "idle" else clampf(speed / baseline, 0.33, 1.6)
-		if _action == "guard":
-			if _player.has_animation("guard_walk"):
-				_play("guard" if clip == "idle" else "guard_" + clip, 0.11, rate)
-		else:
-			if clip == "idle" and _weapon != "hands" and _player.has_animation("idle_armed"):
-				clip = "idle_armed"
-			_play(clip, 0.13, rate)
+		clip = _move_pose(speed, delta, local_direction, _grounded)
+	elif _windup_fraction > 0.0 and _action in STRIKES:
+		var before := _strike_pose_time(previous)
+		var after := _strike_pose_time(_age)
+		_player.speed_scale = (after - before) * _player.current_animation_length / maxf(delta, 0.001)
+	_update_heading(speed, delta)
 	_player.advance(delta)
+	_face.advance(delta, _action, speed)
+	if _action == "pickup":
+		_reach_for_pickup()
+		if _pickup_transferred:
+			_update_pickup_grip()
+	elif _action == "hit":
+		_direct_hit_pose()
+	if _grounded and (_action in ["idle", "guard", "guard_hit", "pickup", "equip"]):
+		_ground_feet(clip, delta)
+	else:
+		for foot in _feet:
+			foot.anchor = Vector3.INF
+			foot.weight = 0.0
+			foot.airborne = true
 
 
-func perform(action: String, duration: float, local_direction: Vector3 = Vector3.ZERO) -> void:
+func _move_pose(speed: float, delta: float, direction: Vector3, grounded: bool) -> String:
+	# March the gait by actual displacement. All locomotion clips share the same foot phase.
+	_moving = speed > (0.13 if _moving else 0.23)
+	_running = speed > (2.53 if _running else 2.80)
+	var clip := "idle"
+	if _moving:
+		if direction.z < -0.43:
+			clip = "backstep"
+		elif absf(direction.x) > 0.74:
+			clip = "side_l" if direction.x > 0.0 else "side_r"
+		else:
+			clip = "run" if _running and _action == "idle" else "walk"
+	var selected := "idle_armed" if clip == "idle" and _weapon != "hands" else clip
+	if _action == "guard":
+		selected = "guard" if clip == "idle" else "guard_" + clip
+	var previous_gait := _playing.trim_prefix("guard_")
+	if clip == "idle":
+		_play(selected, 0.19 if CYCLE_DISTANCE.has(previous_gait) else 0.13, 1.0)
+		return clip
+	var animation := _player.get_animation(selected)
+	var cadence := speed / (float(CYCLE_DISTANCE[clip]) * _stride_scale) if grounded else 0.0
+	var changed := selected != _playing
+	_play(selected, 0.15 if CYCLE_DISTANCE.has(previous_gait) else 0.19, cadence * animation.length)
+	if changed:
+		_player.seek(_gait_phase * animation.length, false)
+	_gait_phase = fposmod(_gait_phase + cadence * delta, 1.0)
+	return clip
+
+
+func _update_heading(speed: float, delta: float) -> void:
+	var heading := atan2(global_basis.z.x, global_basis.z.z)
+	var turn := 0.0 if is_inf(_heading) else angle_difference(_heading, heading)
+	_heading = heading
+	if _action in ["idle", "guard"]:
+		var lag := clampf(_model.rotation.y - turn, -0.52, 0.52)
+		_model.rotation.y = lag * exp(-15.0 * delta)
+		_model.rotation.z = lerpf(_model.rotation.z, clampf(-turn * speed * 0.22, -0.15, 0.15),
+			1.0 - exp(-12.0 * delta))
+	else:
+		_model.rotation.y *= exp(-24.0 * delta)
+		_model.rotation.z *= exp(-22.0 * delta)
+
+
+func _strike_pose_time(seconds: float) -> float:
+	var phase := clampf(seconds / _duration, 0.0, 1.0)
+	if phase < _windup_fraction:
+		return 0.42 * phase / _windup_fraction
+	if phase < _contact_end_fraction:
+		return lerpf(0.42, 0.59, inverse_lerp(_windup_fraction, _contact_end_fraction, phase))
+	return lerpf(0.59, 1.0, inverse_lerp(_contact_end_fraction, 1.0, phase))
+
+
+func _ground_feet(clip: String, delta: float) -> void:
+	var space := get_world_3d().direct_space_state
+	var turn := absf(_model.rotation.y)
+	var support := 0.22 if clip == "run" else (0.48 if clip == "walk" else 0.52)
+	for index in _feet.size():
+		var foot := _feet[index]
+		var sole := _rig.to_global(_rig.get_bone_global_pose(foot.ball).origin)
+		var phase := fposmod(_gait_phase + 0.5 * index, 1.0)
+		var planted := clip in ["", "idle"] or phase < support
+		var pitch := _rig.get_bone_global_pose(foot.leg.z).origin.y - _rig.get_bone_global_pose(foot.ball).origin.y
+		if not planted:
+			foot.airborne = true
+		if not foot.anchor.is_finite() or (planted and foot.airborne):
+			foot.anchor = sole
+			foot.airborne = not planted
+		var drift := Vector2(sole.x - foot.anchor.x, sole.z - foot.anchor.z).length()
+		var mismatched := drift > (0.19 if clip in ["", "idle"] else 0.24) or (turn > 0.34 and drift > 0.14)
+		if mismatched and planted:
+			foot.anchor = foot.anchor.move_toward(sole, drift * 12.0 * delta)
+		var lock_target := 1.0 if planted else 0.0
+		foot.weight = move_toward(foot.weight, lock_target, delta * (22.0 if planted else 16.0))
+		var contact := sole.lerp(foot.anchor, foot.weight)
+		_sole_ray.from = Vector3(contact.x, maxf(sole.y, global_position.y) + 0.28, contact.z)
+		_sole_ray.to = Vector3(contact.x, minf(sole.y, global_position.y) - 0.34, contact.z)
+		var result := space.intersect_ray(_sole_ray)
+		if result.is_empty() or result.normal.y < 0.65:
+			continue
+		var floor: Vector3 = result.position
+		var floor_height := floor.y + 0.011
+		# A planted ball can stay at the floor while the heel rises for toe-off.
+		var amount := foot.weight if absf(floor_height - sole.y) < 0.32 else 0.0
+		contact.y = maxf(lerpf(sole.y, floor_height, amount), floor_height)
+		if contact.distance_squared_to(sole) > 0.000001:
+			var ankle := _rig.get_bone_global_pose(foot.leg.z)
+			var correction := (_rig.to_local(contact) - _rig.to_local(sole)).limit_length(0.27)
+			if pitch < -0.02 and foot.weight < 0.08:
+				correction.y += minf(0.045, -pitch)
+			_solve_chain(foot.leg, ankle.origin + correction)
+
+
+func _solve_chain(chain: Vector3i, target: Vector3) -> void:
+	var first := _rig.get_bone_global_pose(chain.x)
+	var second := _rig.get_bone_global_pose(chain.y)
+	var end := _rig.get_bone_global_pose(chain.z)
+	var upper := second.origin - first.origin
+	var lower := end.origin - second.origin
+	var a := upper.length()
+	var b := lower.length()
+	var direction := (target - first.origin).normalized()
+	var original := (end.origin - first.origin).normalized()
+	if direction.is_zero_approx() or original.is_zero_approx():
+		return
+	var pole := (upper - original * upper.dot(original)).normalized()
+	pole = (Quaternion(original, direction) * pole).normalized()
+	if pole.is_zero_approx():
+		return
+	var distance := clampf(first.origin.distance_to(target), absf(a - b) + 0.008, a + b - 0.005)
+	var along := (a * a + distance * distance - b * b) / (2.0 * distance)
+	var bend := direction * along + pole * sqrt(maxf(0.0, a * a - along * along))
+	var rotate_upper := Basis(Quaternion(upper.normalized(), bend.normalized()))
+	var rotate_lower := Basis(Quaternion((rotate_upper * lower).normalized(), (direction * distance - bend).normalized()))
+	var first_basis := rotate_upper * first.basis
+	var second_basis := rotate_lower * rotate_upper * second.basis
+	var parent := _rig.get_bone_global_pose(_rig.get_bone_parent(chain.x)).basis
+	_rig.set_bone_pose_rotation(chain.x, (parent.inverse() * first_basis).get_rotation_quaternion())
+	_rig.set_bone_pose_rotation(chain.y, (first_basis.inverse() * second_basis).get_rotation_quaternion())
+	_rig.set_bone_pose_rotation(chain.z, (second_basis.inverse() * end.basis).get_rotation_quaternion())
+
+
+func _reach_for_pickup() -> void:
+	if not _pickup_target.is_finite() or _duration <= 0.0:
+		return
+	var phase := _age / _duration
+	var weight := smoothstep(0.17, 0.40, phase) * (1.0 - smoothstep(0.47, 0.68, phase))
+	if weight <= 0.0:
+		return
+	var wrist := _rig.get_bone_global_pose(_reach_arm.z)
+	var target := _rig.to_local(_pickup_target) - wrist.basis * _grip_pose.origin
+	var shoulder := _rig.get_bone_global_pose(_reach_arm.x).origin
+	var elbow := _rig.get_bone_global_pose(_reach_arm.y).origin
+	var arm_length := shoulder.distance_to(elbow) + elbow.distance_to(wrist.origin)
+	var extension := maxf(0.0, shoulder.distance_to(target) - arm_length + 0.015)
+	if extension > 0.0:
+		var lean := (target - shoulder).normalized() * minf(extension, 0.43) * weight
+		var parent := _rig.get_bone_global_pose(_rig.get_bone_parent(_hips)).basis
+		_rig.set_bone_pose_position(_hips, _rig.get_bone_pose_position(_hips) + parent.inverse() * lean)
+		wrist = _rig.get_bone_global_pose(_reach_arm.z)
+	_solve_chain(_reach_arm, wrist.origin.lerp(target, weight))
+
+
+func _direct_hit_pose() -> void:
+	if _direction.is_zero_approx():
+		return
+	var phase := clampf(_age / _duration, 0.0, 1.0)
+	var weight := smoothstep(0.0, 0.15, phase) * (1.0 - smoothstep(0.19, 0.78, phase))
+	var spine := _rig.get_bone_pose_rotation(_spine)
+	_rig.set_bone_pose_rotation(_spine, spine * Quaternion(Vector3.FORWARD, _direction.x * 0.39 * weight))
+
+
+func perform(action: String, duration: float, local_direction: Vector3 = Vector3.ZERO,
+		windup_fraction := 0.0, contact_end_fraction := 0.0) -> void:
 	_staged_weapon = ""
+	if action != "pickup":
+		_pickup_basis_valid = false
+		_pickup_transferred = false
+		if is_instance_valid(_held):
+			_held.transform = _grip_pose
 	if action == "" or action == "idle":
 		_action = "idle"
 		return
-	_action = action
+	_action = "guard_hit" if action == "guard" and duration > 0.0 and _player.has_animation("guard_hit") else action
+	_windup_fraction = windup_fraction
+	_contact_end_fraction = contact_end_fraction
+	_direction = local_direction
 	if action == "down":
 		for piece in _wardrobe:
 			piece.lod_bias = 0.38
@@ -103,7 +313,7 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 				piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_age = 0.0
 	_duration = maxf(0.0, duration)
-	var clip := action
+	var clip := _action
 	if action == "dodge":
 		if absf(local_direction.x) > absf(local_direction.z):
 			var side := "dodge_l" if local_direction.x > 0.0 else "dodge_r"
@@ -119,14 +329,54 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 		return
 	var seconds := _player.get_animation(clip).length
 	var playback := seconds / duration if duration > 0.001 else 1.0
-	_play(clip, 0.07 if action in ["hit", "parry"] else 0.10, playback, true)
+	_play(clip, 0.035 if action in ["hit", "parry", "dodge"] else 0.075, playback, true)
 
 
 func equip(id: String) -> void:
-	if _action in ["pickup", "equip"] and _duration > 0.0 and _age < _duration * 0.44:
+	if _action in ["pickup", "equip"] and _duration > 0.0 and _age < _duration * HANDOFF_FRACTION:
 		_staged_weapon = id
 		return
 	_apply_weapon(id)
+
+
+func transfer_weapon(id: String) -> void:
+	_staged_weapon = ""
+	_apply_weapon(id)
+	if _action == "pickup" and _pickup_basis_valid and is_instance_valid(_held):
+		var palm := held_transform().basis.orthonormalized().get_rotation_quaternion()
+		_pickup_twist = palm.inverse() * _pickup_basis.orthonormalized().get_rotation_quaternion()
+		_pickup_transferred = true
+		_update_pickup_grip()
+
+
+func _update_pickup_grip() -> void:
+	if not is_instance_valid(_held):
+		return
+	var settle := smoothstep(0.47, 0.75, _age / _duration)
+	_held.basis = _grip_pose.basis * Basis(_pickup_twist.slerp(Quaternion.IDENTITY, settle))
+
+
+func perform_attack(action: String, duration: float, windup_fraction: float, contact_end_fraction: float) -> void:
+	perform(action, duration, Vector3.ZERO, windup_fraction, contact_end_fraction)
+
+
+func set_locomotion_grounded(grounded: bool) -> void:
+	_grounded = grounded
+
+
+func set_pickup_target(target: Vector3) -> void:
+	_pickup_target = target
+
+
+func set_pickup_transform(target: Transform3D) -> void:
+	_pickup_target = target.origin
+	_pickup_basis = target.basis
+	_pickup_basis_valid = target.origin.is_finite()
+
+
+func held_transform() -> Transform3D:
+	var grip := _held.transform if is_instance_valid(_held) else _grip_pose
+	return _rig.global_transform * _rig.get_bone_global_pose(_reach_arm.z) * grip
 
 
 func _apply_weapon(id: String) -> void:

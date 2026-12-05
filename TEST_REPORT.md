@@ -1,5 +1,18 @@
 # UNDERPASS release-candidate testing
 
+## 2.0.0 RC2 combat regression
+
+The current input harness can be run against both releases. `UNDERPASS_ROUTES=encounter sh tests/combat_routes.sh build/combat-rc1/UNDERPASS.app` loads the published RC1 game resources. The `equipment` route in the RC2 suite continues through the first two groups so it can observe the first knife and baton. It snapshots the defeated actor’s held mesh immediately before the director creates the free body. At acquisition it measures the distance between the floor handle and the civilian’s palm on the ownership signal and again after the physics step finishes. It also checks the held mesh’s orientation, the visible equipment on the body, and the fit of each dropped mesh inside its collider.
+
+The RC1 opening knife appeared 0.7045 m and 79.04° from its last held pose. During pickup, the civilian’s palm was 0.3031 m from the handle at ownership transfer. At the end of that step the visible knife had moved 0.2917 m and rotated 136.14° from its floor pose. The first-encounter input produced these measurements on 2026-12-05 CST (Asia/Shanghai), using the RC1 PCK with SHA-256 `3283711aec094ee2170b9ae3ff6e0cf0951f3f05b84c9e2a229b930b794b2fca`.
+
+The same published RC1 pack passed the six original route scenarios and the instrumented opening, 1,199 assertions in all. The central and wall routes boarded in 194.45 and 186.60 s respectively. The runner recognizes this exact PCK by its hash and repeats its seven baseline routes. Logs from the rerun are in `underpass-combat.rmf9sz`.
+
+The `camera` route sends real mouse-wheel input at the south landing, reads the saved setting, and measures the distance to the camera. It then descends the stairs and sweeps the low camera beside the east wall. A 0.10 m radius sphere checks the camera volume on all 145 orbit ticks. The main routes also raycast from the player's pivot and project the player's head and feet into the camera when there is room. Each incoming contact must follow the individual opponent’s own windup cue. The runner gives each route a fresh profile under a newly created temporary evidence directory.
+
+### Story preservation
+
+At 11:46 CST (Asia/Shanghai) on 2026-12-05, Godot 4.7.2 completed 1,251 checks on an isolated copy of the RC2 source. Two fresh games completed the seven chapters, one leaving with Mara and the other rescuing Ivo. A third run rescued Ivo from an unprepared checkpoint. Separate engine processes continued the new save and the original story RC1 chapter-seven checkpoint (SHA-256 `337923f1560d5f6e8f5ab1ed97f61a9f79eefb8edfe2967883751c79ad787794`). The import, launch, contracts and all five gameplay logs passed the runner’s engine-error check. Reproduce with `sh tests/run.sh /path/to/original-QA-profile/chapter.cfg`. The recorded run used evidence directory `underpass-qa.AwSi72`.
 
 ## 2.0.0 RC1 distribution and rendered inspection
 

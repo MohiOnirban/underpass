@@ -42,11 +42,21 @@ var cropped_views := 0
 var was_on_south_stair := false
 var was_on_north_stair := false
 var current_wave := 0
+var pickup_floor_model: Node3D
+var measured_equipment: Array[String] = []
+var opening_hand_contacts := {}
+var opponent_windups := {}
+var shortest_warning := INF
+var shortest_heavy_warning := INF
+
+func _opponent_cue(kind: String, _at: Vector3, who: CharacterBody3D) -> void:
+	if kind == "windup":
+		opponent_windups[who.get_instance_id()] = [Engine.get_physics_frames(), who.get("action")]
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 1 or args[0] not in ["encounter","crossing","wall","retry","pressure","interrupted-pickup","survival","ferry-call"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
-		push_error("Use an isolated UNDERPASS_DATA_DIR and an encounter, crossing, wall, retry, pressure, interrupted-pickup, survival or ferry-call route.")
+	if args.size() != 1 or args[0] not in ["encounter","equipment","camera","crossing","wall","retry","pressure","interrupted-pickup","survival","ferry-call"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
+		push_error("Supply an isolated UNDERPASS_DATA_DIR and a supported combat route.")
 		get_tree().quit(2)
 		return
 	route = args[0]
@@ -184,6 +194,22 @@ func capture_after_draw(filename: String) -> void:
 	check(frame != null and frame.save_png(capture_dir.path_join(filename)) == OK, "Save runtime frame " + filename)
 
 func _impact(attacker, victim, kind: String, at: Vector3) -> void:
+	if route in ["encounter", "equipment"] and attacker == player and game.wave == 1 and attacker.weapon == "hands" and kind in ["hit", "counter"]:
+		_observe_hand_contact(victim, attacker.action)
+	if victim == player:
+		var windup: Array = opponent_windups.get(attacker.get_instance_id(), [])
+		check(not windup.is_empty(), "Every enemy contact is preceded by that opponent's attack cue")
+		if failed: return
+		var warning := float(Engine.get_physics_frames() - int(windup[0])) / Engine.physics_ticks_per_second
+		shortest_warning = minf(shortest_warning, warning)
+		if windup[1] == "heavy": shortest_heavy_warning = minf(shortest_heavy_warning, warning)
+		check(warning >= (0.41 if windup[1] == "heavy" else 0.25) and warning < 1.2, "An opponent signals and commits to the current attack before contact")
+		opponent_windups.erase(attacker.get_instance_id())
+	if route in ["encounter", "equipment"] and victim != player and victim.hp <= 0.0 and victim.weapon in ["knife", "baton"] and not measured_equipment.has(victim.weapon) and not is_instance_valid(pickup_floor_model):
+		var held_model: Node3D = victim.get_node("Visual")._held
+		check(is_instance_valid(held_model) and held_model.is_visible_in_tree(), "Opponent holds the weapon immediately before release")
+		if failed: return
+		victim.downed.connect(_observe_release.bind(held_model.global_transform, held_model.name, victim.weapon), CONNECT_ONE_SHOT)
 	if route == "wall" and game.wave == 1 and victim == player and kind == "block":
 		check(absf(player.position.x) > 3.2, "Guard an actual attack beside the wall")
 		mark("wall-block")
@@ -211,6 +237,73 @@ func _impact(attacker, victim, kind: String, at: Vector3) -> void:
 	health_before[victim.get_instance_id()] = victim.hp
 	mark("%s-%s-%s" % [label, attacker.weapon, attacker.role])
 
+func _observe_hand_contact(victim, action: String) -> void:
+	var feet: Vector3 = victim.global_position
+	var radius: float = victim.capsule_radius
+	var height: float = victim.capsule_height
+	var rig: Skeleton3D = player.find_children("*","Skeleton3D",true,false)[0]
+	# Compare the attack pose shown for this contact against the victim's capsule at impact.
+	await get_tree().physics_frame
+	var nearest := INF
+	for finger in ["hand_l","index_03_l","middle_03_l","hand_r","index_03_r","middle_03_r"]:
+		var bone := rig.find_bone(finger)
+		if bone < 0: continue
+		var point := rig.to_global(rig.get_bone_global_pose(bone).origin)
+		var axis := feet + Vector3.UP * clampf(point.y - feet.y, radius, height - radius)
+		nearest = minf(nearest, point.distance_to(axis) - radius)
+	opening_hand_contacts[action] = nearest
+	print("HAND_CONTACT %s skin_marker_to_capsule_m=%.3f" % [action, nearest])
+	if route == "equipment": check(nearest < 0.09, "Visible unarmed strike reaches the opponent capsule on contact")
+
+func _observe_release(victim, held_transform: Transform3D, mesh_name: StringName, id: String) -> void:
+	var item = game.items.get_child(-1)
+	check(is_instance_valid(item) and item.kind == id, "Defeat produces the correct physical weapon")
+	if failed: return
+	pickup_floor_model = item.get_node(NodePath(mesh_name))
+	var drop_release_gap := held_transform.origin.distance_to(pickup_floor_model.global_position)
+	var drop_release_angle := rad_to_deg(held_transform.basis.orthonormalized().get_rotation_quaternion().angle_to(
+		pickup_floor_model.global_basis.orthonormalized().get_rotation_quaternion()))
+	check(victim.weapon == "hands" and not is_instance_valid(victim.get_node("Visual")._held), "Released weapon leaves the opponent's hand")
+	print("DROP_HANDOFF %s position_gap_m=%.4f rotation_gap_deg=%.2f" % [id, drop_release_gap, drop_release_angle])
+	if route == "equipment":
+		check(drop_release_gap < 0.03 and drop_release_angle < 3, "The dropped weapon starts at its last held position and orientation")
+		var collider: CollisionShape3D = item.find_children("*","CollisionShape3D",true,false)[0]
+		var box := collider.shape as BoxShape3D
+		var pieces := pickup_floor_model.find_children("*","MeshInstance3D",true,false)
+		check(box != null and not pieces.is_empty(), "The physical item has a box and visible geometry")
+		if failed: return
+		var physical_box := AABB(-box.size * 0.5, box.size).grow(0.001)
+		for piece: MeshInstance3D in pieces:
+			var in_box_space: Transform3D = collider.global_transform.affine_inverse() * piece.global_transform
+			check(physical_box.encloses(in_box_space * piece.get_aabb()), "The physical bounds enclose each visible weapon part")
+
+func _observe_pickup(id: String) -> void:
+	if not is_instance_valid(pickup_floor_model) or measured_equipment.has(id) or pickup_floor_model.get_parent().get("kind") != id: return
+	var visual = player.get_node("Visual")
+	var grip: Transform3D = visual._grip.global_transform * visual._grip_pose
+	var pickup_grip_gap := grip.origin.distance_to(pickup_floor_model.global_position)
+	var pickup_phase: float = player._phase_elapsed / player._duration
+	print("PICKUP_HANDOFF %s palm_gap_m=%.4f phase=%.3f" % [id, pickup_grip_gap, pickup_phase])
+	if route == "equipment":
+		check(game.owned.count(id) == 1 and equipment_matches(id) and not pickup_floor_model.is_visible_in_tree(), "Ownership, visible palm equipment and floor copy change together")
+	var floor_point := pickup_floor_model.global_position
+	var floor_rotation := pickup_floor_model.global_basis.orthonormalized().get_rotation_quaternion()
+	# Sample the final world transforms after Godot applies bone attachments.
+	await get_tree().physics_frame
+	var presented: Transform3D = visual._grip.global_transform * visual._grip_pose
+	var pickup_presented_gap := presented.origin.distance_to(floor_point)
+	measured_equipment.append(id)
+	var held_model: Node3D = visual._held
+	if is_instance_valid(held_model):
+		var angle := rad_to_deg(held_model.global_basis.orthonormalized().get_rotation_quaternion().angle_to(floor_rotation))
+		var gap := held_model.global_position.distance_to(floor_point)
+		print("PICKUP_MODEL %s visible_handle_gap_m=%.4f rotation_gap_deg=%.2f" % [id, gap, angle])
+		if route == "equipment":
+			check(angle < 8.0 and gap < 0.065, "The visible model preserves its floor handle position and orientation on transfer")
+	print("PICKUP_POSE %s completed_physics_step_gap_m=%.4f" % [id, pickup_presented_gap])
+	if route == "equipment":
+		check(pickup_grip_gap < 0.065 and pickup_presented_gap < 0.065 and pickup_phase >= 0.40 and pickup_phase <= 0.50, "The palm reaches the physical handle during the middle of the pickup")
+
 func observe() -> void:
 	if game.wave != current_wave:
 		current_wave = game.wave
@@ -229,6 +322,7 @@ func observe() -> void:
 			origins[id] = signf(enemy.position.z)
 			check(absf(enemy.position.z) > 26 and enemy.position.y > 2.6, "Enemy enters at a surface stair")
 			enemy.impact.connect(_impact)
+			enemy.cue.connect(_opponent_cue.bind(enemy))
 			mark("arrival-%s-%s" % ["south" if origins[id] > 0 else "north", enemy.role])
 		if absf(enemy.position.z) < 25.4 and enemy.position.y < 2.62:
 			descended[id] = origins[id]
@@ -319,10 +413,17 @@ func _play() -> void:
 	check(is_instance_valid(player) and game.state == "play", "Title button starts the crossing")
 	if failed: return
 	player.impact.connect(_impact)
+	if route in ["encounter", "equipment"]: player.equipped.connect(_observe_pickup)
 	check(player.weapon == "hands" and game.owned == ["hands"] and player.camera.current, "Player starts unarmed in third person")
 	mark("south-landing")
 	await frames(16)
-	if route == "retry":
+	if route == "camera":
+		await camera_distance_route()
+		if not failed:
+			print("PASS camera %d checks" % checked)
+			get_tree().quit()
+		return
+	elif route == "retry":
 		await retry_route()
 	else:
 		if route == "wall": await wall_route()
@@ -341,6 +442,8 @@ func _play() -> void:
 	check(obstructed_samples == 0 and camera_samples > 20, "Clear follow-camera sightline (%d/%d obstructed samples)" % [obstructed_samples, camera_samples])
 	check(maximum_step < 0.32, "No actor advances over 0.32m per physics tick (max %.3fm)" % maximum_step)
 	print("METRICS contacts=%s arrival_sides=%s camera_samples=%d maximum_actor_step=%.3f min_player_enemy_separation=%.3f minimum_stamina=%.1f" % [impacts, arrivals.values(), camera_samples, maximum_step, minimum_separation, minimum_stamina])
+	if is_finite(shortest_warning):
+		print("ENEMY_WARNING shortest_seconds=%.3f shortest_heavy_seconds=%.3f" % [shortest_warning, shortest_heavy_warning])
 	await frames(24)
 	if DisplayServer.get_name() != "headless":
 		# The movie writer advances the audio mixer during drawn frames. Let it
@@ -446,7 +549,7 @@ func challenge() -> void:
 			movement(Vector3.ZERO)
 			mouse(MOUSE_BUTTON_RIGHT, false)
 			await acquire(item)
-			if route == "encounter" and game.owned.has("knife"): break
+			if (route == "encounter" and game.owned.has("knife")) or (route == "equipment" and game.owned.has("baton")): break
 			continue
 		if enemy == null:
 			if game.level.gate_open: break
@@ -493,7 +596,11 @@ func challenge() -> void:
 	check(closest < 1.55 and game.victories > 0 and game.owned.has("knife"), "Defeat the first opponent and collect their knife")
 	check(impacts.has("in-parry") and impacts.has("in-block") and impacts.has("out-counter"), "Register distinct block, parry and counter events")
 	check(phases.has("windup") and phases.has("active") and phases.has("recovery") and minimum_stamina < 90.0, "Attack phases and stamina expenditure occur")
-	if failed or route == "encounter": return
+	if route in ["encounter","equipment"]:
+		check(measured_equipment == (["knife", "baton"] if route == "equipment" else ["knife"]), "Measure release and acquisition for each required model")
+		check(opening_hand_contacts.has("counter") and opening_hand_contacts.has("heavy"), "Observe both opening unarmed contact poses")
+		return
+	if failed: return
 	if route == "pressure":
 		print("PRESSURE comparison state=%s wave=%d victories=%d health=%.1f game_seconds=%.2f later_contacts=%s" % [game.state, game.wave, game.victories, player.hp, game.elapsed, later_contacts])
 		if game.state == "defeat": return
@@ -649,6 +756,53 @@ func light_strike() -> void:
 	mouse(MOUSE_BUTTON_LEFT, true)
 	await frames(1)
 	mouse(MOUSE_BUTTON_LEFT, false)
+
+func scroll(button: MouseButton, count: int) -> void:
+	for _click in count:
+		mouse(button, true)
+		mouse(button, false)
+	await frames(80)
+
+func camera_distance_route() -> void:
+	check(game.options.has("camera_distance"), "The shipping game exposes follow distance")
+	if failed: return
+	var camera: Camera3D = player.camera
+	var start_distance: float = game.options.camera_distance
+	await scroll(MOUSE_BUTTON_WHEEL_UP, 20)
+	var close_boom: float = player.camera.boom_distance
+	check(is_equal_approx(game.options.camera_distance, player.camera.DISTANCE_MIN), "Wheel up reaches the nearest setting")
+	await scroll(MOUSE_BUTTON_WHEEL_DOWN, 40)
+	var far_boom: float = player.camera.boom_distance
+	check(is_equal_approx(game.options.camera_distance, player.camera.DISTANCE_MAX) and far_boom - close_boom > 1.5, "Wheel down increases the real camera distance and stops at its limit")
+	var saved := ConfigFile.new()
+	var path := OS.get_environment("UNDERPASS_DATA_DIR").path_join("crossing.cfg")
+	check(saved.load(path) == OK and is_equal_approx(saved.get_value("options","camera_distance",0.0), game.options.camera_distance), "The chosen distance is stored in this isolated profile")
+	await walk(Vector3(0.65, 0, 14.6), 0.28, true)
+	await walk(Vector3(4.10, 0, 14.6), 0.20)
+	var motion := InputEventMouseMotion.new()
+	motion.screen_relative.y = -450
+	motion.relative = motion.screen_relative
+	get_viewport().push_input(motion, true)
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.10
+	var probe := PhysicsShapeQueryParameters3D.new()
+	probe.shape = sphere
+	probe.collision_mask = 1
+	var closest := INF
+	var lowest := INF
+	var tight_samples := 0
+	var blocked := 0
+	for tick in 145:
+		aim_yaw(PI * 0.5 if tick < 85 else 0.0)
+		await frames(1)
+		probe.transform.origin = camera.global_position
+		if not player.get_world_3d().direct_space_state.intersect_shape(probe, 1).is_empty(): blocked += 1
+		closest = minf(closest, player.camera.boom_distance)
+		lowest = minf(lowest, camera.global_position.y - player.global_position.y)
+		if player.camera.boom_distance < 2.7: tight_samples += 1
+	check(tight_samples > 12 and closest < 2.5 and lowest < 0.9, "The low orbit physically compresses beside the wall")
+	check(blocked == 0 and camera_samples > 50 and obstructed_samples == 0, "The lens volume and player sightline stay clear through the low orbit")
+	print("CAMERA_ZOOM default=%.2f close_boom=%.3f far_boom=%.3f wall_min=%.3f lowest=%.3f tight_ticks=%d lens_overlaps=%d rays_blocked=%d/%d" % [start_distance,close_boom,far_boom,closest,lowest,tight_samples,blocked,obstructed_samples,camera_samples])
 
 func wall_route() -> void:
 	await walk(Vector3(0.65, 0, 14.6))

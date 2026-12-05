@@ -2,11 +2,12 @@ extends "res://gameplay/combat_fighter.gd"
 ## Camera-relative keyboard and mouse input for the civilian.
 
 signal pickup_requested()
+signal camera_distance_requested(metres: float)
 signal weapon_requested(id: String)
 
 const FollowCamera := preload("res://gameplay/combat_camera.gd")
 const MOUSE_RADIANS := 0.00225
-const WALK_SPEED := 3.05
+const WALK_SPEED := 1.80
 const SPRINT_SPEED := 4.60
 const INPUT_BUFFER := 0.23
 const DEFAULT_PITCH := 0.22
@@ -16,6 +17,8 @@ var yaw := 0.0
 var sensitivity := 1.0
 var _pitch := DEFAULT_PITCH
 var _controlled := false
+var _turn_rate := 0.0
+var _strike_heading := Vector3.ZERO
 var _command := ""
 var _command_left := 0.0
 var _pending_pickup := false
@@ -55,8 +58,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var movement: Vector2 = event.screen_relative * MOUSE_RADIANS * sensitivity
 		yaw = wrapf(yaw - movement.x, -PI, PI)
 		_pitch = clampf(_pitch + movement.y, -0.17, 0.67)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		_queue_command("light")
+	elif event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_LEFT: _queue_command("light")
+			MOUSE_BUTTON_WHEEL_UP: camera_distance_requested.emit(camera.preferred_distance-0.25)
+			MOUSE_BUTTON_WHEEL_DOWN: camera_distance_requested.emit(camera.preferred_distance+0.25)
+			_: return
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.physical_keycode if event.physical_keycode != 0 else event.keycode
 		match key:
@@ -109,12 +116,23 @@ func _control(delta: float) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, yaw + camera.orbit_adjustment)
 	var direction := _movement_direction(forward)
 	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT)
-	drive(direction, SPRINT_SPEED if sprinting else WALK_SPEED, delta)
+	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
+	if action == "idle" and direction.length_squared() > 0.01:
+		# Take weight off the leading foot before reversing the body.
+		var alignment := global_basis.z.dot(direction)
+		speed *= lerpf(0.28,1.0,smoothstep(-0.85,0.55,alignment))
+	drive(direction,speed,delta)
 	set_guard(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if action == "guard":
 		face_toward(global_position + _aim_direction(forward, 2.05), 18.0 * delta)
 	elif action == "idle" and direction.length_squared() > 0.01:
-		face_toward(global_position + direction, 20.0 * delta)
+		var angle := absf(angle_difference(rotation.y,atan2(direction.x,direction.z)))
+		_turn_rate = move_toward(_turn_rate,clampf(angle*10.0,1.8,8.4),delta*42.0)
+		face_toward(global_position+direction,_turn_rate*delta)
+	elif attack_phase == "windup" and _strike_heading != Vector3.ZERO:
+		face_toward(global_position+_strike_heading,delta*13.5)
+	else:
+		_turn_rate = move_toward(_turn_rate,0.0,delta*24.0)
 	if _pending_pickup:
 		_pending_pickup = false
 		pickup_requested.emit()
@@ -135,8 +153,9 @@ func _control(delta: float) -> void:
 				var heavy := next == "heavy"
 				var intent := direction.normalized() if direction.length_squared() > 0.01 else forward
 				var aiming := _aim_direction(intent, attack_reach(heavy) + 0.66)
-				face_toward(global_position + aiming)
-				try_attack(heavy)
+				if try_attack(heavy):
+					_strike_heading = aiming
+					face_toward(global_position+aiming,13.5*delta)
 
 
 func _queue_command(value: String) -> void:

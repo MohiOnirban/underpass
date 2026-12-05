@@ -22,18 +22,19 @@ void fragment() {
 	if (axis.y < max(axis.x, axis.z)) {
 		point = vec2(axis.x > axis.z ? world_position.z : world_position.x, -world_position.y);
 	}
-	vec2 scan = point * mapping;
+	vec2 scan = point * mapping + vec2(0.072, 0.025);
 	float broad = texture(conditions, point * vec2(0.078, 0.25) + vec2(0.21, 0.17)).r;
-	float runoff = texture(conditions, point * vec2(0.78, 0.084)).g;
-	float narrow = texture(conditions, point * vec2(2.45, 0.26) + vec2(0.12, 0.0)).b;
+	float runoff = texture(conditions, point * vec2(0.78, 0.104)).r;
+	float narrow = texture(conditions, point * vec2(2.85, 0.20) + vec2(0.12, 0.0)).r;
 	float foot = 1.0 - smoothstep(0.05, 0.52, world_position.y);
-	float top = smoothstep(2.65, 3.42, world_position.y);
-	float deposit = smoothstep(0.37, 0.73, 0.56 * broad + 0.30 * runoff + narrow * 0.14 + foot * 0.18 + top * 0.12);
-	float leak = smoothstep(0.48, 0.78, runoff * 0.73 + narrow * 0.26 + top * 0.11);
-	vec3 color = texture(albedo_map, scan).rgb * tint.rgb;
-	color *= mix(vec3(1.0), vec3(0.45, 0.39, 0.29), deposit * 0.60 + leak * 0.30);
+	float top = smoothstep(2.48, 3.42, world_position.y);
+	float deposit = smoothstep(0.39, 0.79, broad * 0.67 + runoff * 0.15 + narrow * 0.18 + foot * 0.24 + top * 0.10);
+	float leak = smoothstep(0.43, 0.76, runoff * 0.68 + narrow * 0.21 + top * 0.22);
+	vec3 raw = texture(albedo_map, scan).rgb;
+	vec3 color = mix(raw, vec3(dot(raw, vec3(0.299, 0.587, 0.114))), 0.60) * tint.rgb;
+	color *= mix(vec3(1.0), vec3(0.47, 0.42, 0.36), min(0.88, deposit * 0.64 + leak * 0.39));
 	vec3 orm = texture(arm_map, scan).rgb;
-	vec2 stone_normal = (texture(normal_map, scan).xy * 2.0 - 1.0) * 0.45;
+	vec2 stone_normal = (texture(normal_map, scan).xy * 2.0 - 1.0) * 0.67;
 	vec2 dx = dFdx(scan);
 	vec2 dy = dFdy(scan);
 	vec3 view_dx = dFdx(VERTEX);
@@ -47,8 +48,8 @@ void fragment() {
 			+ normalize(bitangent) * stone_normal.y * orientation);
 	}
 	ALBEDO = color;
-	AO = mix(0.72, 1.0, orm.r) * (1.0 - 0.29 * foot - 0.13 * top);
-	AO_LIGHT_AFFECT = 0.32;
-	ROUGHNESS = mix(0.60, 0.37, leak) * mix(0.70, 1.0, orm.g) + deposit * 0.18;
-	SPECULAR = 0.38;
+	AO = mix(0.68, 1.0, orm.r) * (1.0 - 0.23 * foot - 0.095 * top);
+	AO_LIGHT_AFFECT = 0.22;
+	ROUGHNESS = clamp(orm.g * 0.64 + 0.18 + deposit * 0.20 - leak * 0.18, 0.25, 0.80);
+	SPECULAR = 0.43;
 }

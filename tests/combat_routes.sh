@@ -6,10 +6,18 @@ engine=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
 work=$(mktemp -d "${TMPDIR:-/tmp}/underpass-combat.XXXXXX")
 echo "Combat route logs: $work"
 scene=res://tests/combat_route.tscn
+regression="crossing wall survival retry interrupted-pickup ferry-call"
+routes="$regression equipment camera"
 if [ "$#" -eq 1 ]; then
     app=$(CDPATH= cd -- "$1" && pwd)
     pack="$app/Contents/Resources/UNDERPASS.pck"
     test -s "$pack"
+    pack_hash=$(shasum -a 256 "$pack" | cut -d ' ' -f 1)
+    echo "$pack_hash  UNDERPASS.pck" > "$work/pack.sha256"
+    if [ "$pack_hash" = 3283711aec094ee2170b9ae3ff6e0cf0951f3f05b84c9e2a229b930b794b2fca ]; then
+        # The published RC1 has a fixed camera; its opening is the motion baseline.
+        routes="$regression encounter"
+    fi
     cp "$project/tests/combat_route.gd" "$project/tests/combat_route.tscn" "$work/"
     scene="$work/combat_route.tscn"
     cd "$work"
@@ -17,7 +25,8 @@ if [ "$#" -eq 1 ]; then
 else
     set -- --path "$project"
 fi
-for route in crossing wall survival retry interrupted-pickup ferry-call; do
+# Set UNDERPASS_ROUTES to run selected routes, e.g. "encounter camera".
+for route in ${UNDERPASS_ROUTES:-$routes}; do
     fps=60
     if [ "$route" = wall ]; then fps=30; fi
     UNDERPASS_DATA_DIR="$work/$route-profile" "$engine" --headless --fixed-fps "$fps" --quit-after 30000 \

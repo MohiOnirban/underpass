@@ -22,6 +22,7 @@ var prompt := Label.new()
 var hint := Label.new()
 var wound := ColorRect.new()
 var flank := Label.new()
+var item_tag := Label.new()
 var compact := false
 var body_font := SystemFont.new()
 var title_font := SystemFont.new()
@@ -82,6 +83,8 @@ func _overlay() -> void:
 	_bottom_line(caption,-133,10)
 	_label(prompt,display,21,AMBER)
 	_bottom_line(prompt,-88,10)
+	_label(item_tag,display,15,AMBER)
+	item_tag.hide()
 	_label(flank,display,17,AMBER)
 	flank.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_label(hint,display,14,FADED)
@@ -183,7 +186,7 @@ func show_state(state: String) -> void:
 			_button("Return to title",director.title)
 		"controls":
 			heading.text = "Controls"
-			deck.text = "WASD or arrows   Move     ·     Shift   Sprint\nMouse   Look     ·     Left click   Strike\nQ   Heavy strike     ·     Space   Dodge\nRight click   Guard. Time it at impact to parry, then strike to counter.\nE   Pick up     ·     1   Empty hands\n2   Knife     ·     3   Baton     ·     Esc   Pause"
+			deck.text = "WASD or arrows   Move     ·     Shift   Sprint\nMouse   Look   ·   Wheel   Camera distance   ·   Left click   Strike\nQ   Heavy strike     ·     Space   Dodge\nRight click   Guard. Time it at impact to parry, then strike to counter.\nE   Pick up     ·     1   Empty hands\n2   Knife     ·     3   Baton     ·     Esc   Pause"
 			first = _button("Back",director.go_back,true)
 		"settings":
 			heading.text = "Settings"
@@ -195,6 +198,7 @@ func show_state(state: String) -> void:
 			var cap: int = director.options.fps_limit
 			_button("Frame limit     " + ("Display refresh" if cap == 0 else "%d FPS" % cap),func(): director.change_option("fps_limit",30 if cap == 0 else (60 if cap == 30 else 0)); show_state("settings"))
 			_slider("Render scale","scale",0.5,1.0,0.05)
+			_slider("Camera distance","camera_distance",3.25,6.25,0.25)
 			_slider("Mouse sensitivity","sensitivity",0.4,2.0,0.1)
 			_slider("Volume","volume",0.0,1.0,0.05)
 			first = _button("Back",director.go_back,true)
@@ -206,7 +210,7 @@ func show_state(state: String) -> void:
 			notices.add_theme_font_override("normal_font",body_font)
 			notices.add_theme_font_size_override("normal_font_size",15)
 			notices.add_theme_color_override("default_color",FADED)
-			var credit := "Character anatomy and clothing from the MakeHuman Community and contributors, Data Collection AB, Joel Palmius, Jonas Hauquier and Kasper Olesen. Surface scans, street and station assets from Poly Haven. The team created the fitted combat cast, motion, sound, ferry and crossing.\n\nGODOT ENGINE\n"
+			var credit := "Character anatomy and clothing from the MakeHuman Community and contributors, Data Collection AB, Joel Palmius, Jonas Hauquier and Kasper Olesen. Surface scans, street and station assets from Poly Haven. Walking, running and backpedaling use retargeted optical motion capture from ACCAD, The Ohio State University (CC BY 3.0). The team created the fitted cast, combat performances, sound, ferry and crossing.\n\nGODOT ENGINE\n"
 			credit += Engine.get_license_text()
 			for part: Dictionary in Engine.get_copyright_info():
 				credit += "\n\n" + str(part.name)
@@ -266,8 +270,10 @@ func _slider(title: String, key: String, low: float, high: float, step: float) -
 	row.add_child(control)
 	_label(value,row,15,INK)
 	value.custom_minimum_size.x = 51
-	value.text = "%d%%" % roundi(control.value * 100)
-	control.value_changed.connect(func(v: float): director.change_option(key,v); value.text = "%d%%" % roundi(v*100))
+	var format_value := func(number: float) -> String:
+		return "%.2f m" % number if key == "camera_distance" else "%d%%" % roundi(number*100)
+	value.text = format_value.call(control.value)
+	control.value_changed.connect(func(v: float): director.change_option(key,v); value.text = format_value.call(v))
 
 func _time(seconds: float) -> String:
 	return "%d:%02d" % [int(seconds)/60,int(seconds)%60]
@@ -290,6 +296,16 @@ func _process(_delta: float) -> void:
 		hint.text = "LMB  Strike    ·    RMB  Guard    ·    Space  Dodge"
 	wound.color.a = director.flash*0.26
 	_threat_direction(p)
+	item_tag.hide()
+	var item: RigidBody3D = director.visible_item
+	if director.item_in_sight and is_instance_valid(item) and not item.claimed and not director.owned.has(item.kind):
+		var lens: Camera3D = p.camera
+		var at: Vector3 = item.handle_position()+Vector3.UP*0.12
+		if lens.is_position_in_frustum(at):
+			item_tag.text = "◇  " + str(item.kind).capitalize()
+			item_tag.reset_size()
+			item_tag.position = lens.unproject_position(at) - Vector2(item_tag.size.x*0.5,item_tag.size.y)
+			item_tag.show()
 
 func _threat_direction(p: CharacterBody3D) -> void:
 	flank.visible = false

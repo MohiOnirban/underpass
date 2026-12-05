@@ -17,3 +17,6 @@ The crossing uses five groups. Opponents share an attack reservation and approac
 
 ## 2026-12-05 07:53 CST (Asia/Shanghai)
 Use the physical ferry arrival to decide when boarding opens. Limit the number of active fighters during the approach. A skilled player can defend, evade or signal from the exposed north call point; the exit remains available with opponents alive. Keep the clinical first encounter unchanged for comparable checks. Retain actual stereo gameplay recording, full-body captures and timings as separate forms of evidence.
+
+## 2026-12-05 11:32 CST (Asia/Shanghai)
+Keep v2.0.0-rc1 as the reproducible combat baseline and v1.1.0-rc1 as the earlier environment baseline. Use the same physical input driver and record actual posed bones alongside rendered motion. Relaxed movement should read as a walk; Shift should visibly change gait. Resolve camera preference through collision before placing the lens. Use the actual hand, falling prop and pickup handle as the three equipment reference points.

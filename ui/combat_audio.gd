@@ -5,6 +5,7 @@ const DIRECTORY := "res://ui/combat_foley/"
 const MIX_BUS := &"CombatFoley"
 const INAUDIBLE_DB := -72.0
 const PORTALS := [Vector3(-2.0, 4.0, -27.0), Vector3(2.0, 4.0, 27.0)]
+const FOOT_SURFACES := ["stair","deck","street"]
 const WEAPONS := ["hands", "knife", "baton"]
 const WEAPON_CUES := ["swing", "equip", "pickup", "drop", "hit", "block", "parry", "counter", "guard_break"]
 enum { TAKES, GAIN, PITCH_VARIATION, PRIORITY }
@@ -118,10 +119,14 @@ func set_scene(state: String, round_index: int) -> void:
 	_wave = round_index
 
 
-func play_cue(kind: String, at: Vector3, weapon: String = "hands") -> void:
+func play_cue(kind: String, at: Vector3, weapon: String = "hands", weight := 0.0) -> void:
 	if not _audio_enabled or not CUES.has(kind):
 		return
 	var bank := kind
+	if kind in ["step","sprint"] and at.is_finite():
+		if at.z < -32.0: bank += "_deck"
+		elif absf(at.z) >= 26.85: bank += "_street"
+		elif absf(at.z) > 18.0: bank += "_stair"
 	if kind in WEAPON_CUES:
 		var material := weapon if weapon in WEAPONS else "hands"
 		if kind in ["pickup", "drop"] and material == "hands":
@@ -132,11 +137,11 @@ func play_cue(kind: String, at: Vector3, weapon: String = "hands") -> void:
 		return
 	var settings: Array = CUES[kind]
 	var sound: AudioStreamWAV = _choose_take(bank, takes)
-	var pitch := 1.0 + _variation.randf_range(-float(settings[PITCH_VARIATION]), float(settings[PITCH_VARIATION]))
+	var pitch := 1.0 - 0.075*weight + _variation.randf_range(-float(settings[PITCH_VARIATION]), float(settings[PITCH_VARIATION]))
 	if at == Vector3.INF:
 		var source := _available_voice(_flat_voices, settings[PRIORITY]) as AudioStreamPlayer
 		if source:
-			_trigger(source, sound, settings, pitch)
+			_trigger(source, sound, settings, pitch,weight)
 	else:
 		var source := _available_voice(_voices, settings[PRIORITY]) as AudioStreamPlayer3D
 		if source:
@@ -151,11 +156,11 @@ func play_cue(kind: String, at: Vector3, weapon: String = "hands") -> void:
 				_:
 					source.unit_size = 4.7
 					source.max_distance = 46.0
-			_trigger(source, sound, settings, pitch)
+			_trigger(source, sound, settings, pitch,weight)
 
 
-func play_impact(kind: String, weapon: String, at: Vector3) -> void:
-	play_cue("evade" if kind == "dodge" else kind, at, weapon)
+func play_impact(kind: String, weapon: String, at: Vector3, weight := 0.0) -> void:
+	play_cue("evade" if kind == "dodge" else kind, at, weapon,weight)
 
 
 func play_drop(weapon: String, at: Vector3) -> void:
@@ -175,6 +180,14 @@ func _install_mix_bus() -> void:
 
 
 func _load_takes() -> void:
+	for footstep in ["step","sprint"]:
+		for surface in FOOT_SURFACES:
+			var bank: String = footstep+"_"+surface
+			var takes: Array[AudioStreamWAV] = []
+			for index in range(1,4):
+				var sound := _clip("%s_%d" % [bank,index])
+				if sound: takes.append(sound)
+			_takes[bank] = takes
 	for kind: String in CUES:
 		var materials: Array = WEAPONS if kind in WEAPON_CUES else [""]
 		for material: String in materials:
@@ -224,11 +237,11 @@ func _available_voice(pool: Array, priority: int) -> Node:
 	return candidate
 
 
-func _trigger(source: Node, sound: AudioStreamWAV, settings: Array, pitch: float) -> void:
+func _trigger(source: Node, sound: AudioStreamWAV, settings: Array, pitch: float, weight: float) -> void:
 	source.stop()
 	source.set_meta("priority", settings[PRIORITY])
 	source.pitch_scale = pitch
-	source.volume_db = float(settings[GAIN]) + _variation.randf_range(-0.7, 0.7)
+	source.volume_db = float(settings[GAIN]) + 2.0*weight + _variation.randf_range(-0.7, 0.7)
 	source.stream = sound
 	source.play()
 

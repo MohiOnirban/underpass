@@ -30,3 +30,11 @@ Creative integration: retain both approved ferry endings; verify a full route th
 - [x] Refine that encounter and extend it to a short escalating crossing. Verify both approaches, guard/counter, inventory, defeat, retry and the north stair escape.
 - [x] Inspect gameplay recordings with sound, wide and close stills, collision at corners/stairs, settings and 1080p frame times. Audit art_direction/combat/QUALITY_GATE.md and document evidence and limits.
 - [x] Package and verify the Mac game, publish evidence, source, license records and a current handoff.
+
+## Combat quality overhaul · 2026-12-05 11:32 CST (Asia/Shanghai)
+
+- [x] Recover the exact shelter and combat release tags. Record the released game's traversal and compare the fight, lighting and gait with the supplied reference.
+- [x] Retarget captured human gait onto the three existing rigs. Compare motion and planted-foot travel through walking, running, turns and stops.
+- [ ] Review the new passage surfaces, character materials and practical lighting in close and wide gameplay views.
+- [ ] Verify orbit, configurable follow distance, walls and ceilings, contact and recovery, opposition, visible drops, pickup interruption and equipment timing.
+- [ ] Refine the integrated encounter using successive recorded runs. Profile 1080p, replay both entries and escape routes, export, inspect and publish the tested Mac build.
