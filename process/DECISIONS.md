@@ -40,3 +40,7 @@ Use the six enemy sheets for the existing standard and heavy fighters after the 
 ## 2026-12-05 13:50 CST (Asia/Shanghai)
 
 Keep the new protagonist's visible anatomy, 3D garments and captured lateral steps on the established gameplay bones. Use the same daylight and movement review on future replacements. The enemy comparator supplies two playable silhouettes, with lighter field layers for standard and a wider padded vest for heavy. The veteran remains an art reference. Preserve normal keyboard and mouse controls while isolating replay input in the test driver.
+
+## 2026-12-05 14:12 CST (Asia/Shanghai)
+
+Embed locally supplied, role-retargeted Mixamo motion in the finished game pack. Publish the rigged base cast and rebuild recipes in Git. Preserve the original appearance, skeleton and player-controlled world movement. Compare visual contacts against the actual opponent shape and align the active window with the visible foot, hand or held object.

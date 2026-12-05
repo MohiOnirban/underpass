@@ -254,18 +254,26 @@ func _observe_hand_contact(victim, action: String) -> void:
 	var feet: Vector3 = victim.global_position
 	var radius: float = victim.capsule_radius
 	var height: float = victim.capsule_height
+	var visual: Node3D = player.get_node("Visual")
 	var rig: Skeleton3D = player.find_children("*","Skeleton3D",true,false)[0]
+	var strike_bone := String(visual.call("strike_contact_bone")) if visual.has_method("strike_contact_bone") else ""
+	var markers := ["hand_l", "index_03_l", "middle_03_l", "hand_r", "index_03_r", "middle_03_r"]
+	if strike_bone.begins_with("hand_"):
+		var side := strike_bone.right(1)
+		markers = [strike_bone, "index_03_" + side, "middle_03_" + side]
+	elif not strike_bone.is_empty():
+		markers = [strike_bone]
 	# Compare the attack pose shown for this contact against the victim's capsule at impact.
 	await get_tree().physics_frame
 	var nearest := INF
-	for finger in ["hand_l","index_03_l","middle_03_l","hand_r","index_03_r","middle_03_r"]:
-		var bone := rig.find_bone(finger)
+	for marker: String in markers:
+		var bone := rig.find_bone(marker)
 		if bone < 0: continue
 		var point := rig.to_global(rig.get_bone_global_pose(bone).origin)
 		var axis := feet + Vector3.UP * clampf(point.y - feet.y, radius, height - radius)
 		nearest = minf(nearest, point.distance_to(axis) - radius)
 	opening_hand_contacts[action] = nearest
-	print("HAND_CONTACT %s skin_marker_to_capsule_m=%.3f" % [action, nearest])
+	print("STRIKE_CONTACT %s limb=%s skin_marker_to_capsule_m=%.3f" % [action, strike_bone if not strike_bone.is_empty() else "hands", nearest])
 	if route != "encounter": check(nearest < 0.09, "Visible unarmed strike reaches the opponent capsule on contact")
 
 func _observe_release(victim, held_transform: Transform3D, mesh_name: StringName, id: String) -> void:
@@ -628,7 +636,7 @@ func challenge() -> void:
 	check(phases.has("windup") and phases.has("active") and phases.has("recovery") and minimum_stamina < 90.0, "Attack phases and stamina expenditure occur")
 	if route in HANDOFF_ROUTES:
 		check(measured_equipment == (["knife", "baton"] if route == "equipment" else ["knife"]), "Measure release and acquisition for each required model")
-		check(opening_hand_contacts.has("counter") and opening_hand_contacts.has("heavy"), "Observe both opening unarmed contact poses")
+		check(opening_hand_contacts.has("counter") and opening_hand_contacts.has("heavy"), "Observe the active limbs for the opening counter and heavy strike")
 		return
 	if failed: return
 	if route == "pressure":

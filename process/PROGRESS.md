@@ -101,3 +101,7 @@ The public RC2 checksum verification completed for all three downloads. The new 
 ## 2026-12-05 13:50 CST (Asia/Shanghai)
 
 Promoted the replacement civilian from the staged crossing into the playable source. Daylight, movement and the opening combat recording caught and helped correct hair import, eyelid, shoulder and sleeve defects before promotion. The final native traversal kept the whole body in frame across 1,198 samples. Re-ran both pickup routes and the wall orbit against the promoted source. Three Sol High specialists are fitting the two existing enemy roles to their own skeletons using the newly supplied six sheets. [Evidence and remaining visual limits](../TEST_REPORT.md#replacement-protagonist-in-the-crossing)
+
+## 2026-12-05 14:12 CST (Asia/Shanghai)
+
+The protagonist checkpoint reached GitHub at `52ea03a`. Integrated both replacement opponents, photographed them in street daylight, and checked the opening fight in the existing crossing. The first Mixamo batch imported 33 role-specific actions per fighter. A native side view exposed a knife swing that fell 44 cm short despite a registered hit. The rig and gameplay specialists are correcting it and testing the other actions as sources arrive in the local project folder. [Cast evidence](../TEST_REPORT.md#replacement-opponent-cast)

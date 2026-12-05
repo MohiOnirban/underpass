@@ -49,3 +49,10 @@ Release verified 2026-12-05 13:13 CST (Asia/Shanghai). [RC2 downloads and films]
 - [ ] Review the independent playable candidate beside RC2 and the sheets. Publish footage and a separate Mac build once its input and visual checks pass.
 - [x] Review the protagonist in motion before starting the two opponent replacements.
 - [ ] Fit and photograph the standard and heavy opponents, check their grips and performance, and replay the full encounter on the exported game.
+
+## Supplied performance library · 2026-12-05 14:12 CST (Asia/Shanghai)
+
+- [x] Locate the owner's FBXs in the project, retain source locally, and review the game distribution terms.
+- [x] Render both new opponents under the same street daylight and assemble all three roles with the existing game rig.
+- [ ] Inspect and adapt the full local motion intake, validate root motion, feet, grips, hit timing, turn and fall transitions, and repeat the native comparison.
+- [ ] Verify standalone Mac performance and the nine physical routes, then publish the game and footage.

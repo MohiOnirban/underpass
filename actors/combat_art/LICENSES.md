@@ -56,3 +56,13 @@ blender --background --factory-startup --threads 4 --python-exit-code 1 \
 After baking motion, the [combat surface pass](../../tools/characters/combat_surface_pass.py) refits the civilian's sling strap, jacket zip and hood, adds garment folds and worn stitched fabrics, and derives hair and cloth finishes from the original licensed maps. It preserves each role’s 34 animated clips, skin weights, UVs and face shapes. Run it offline with Python, NumPy and Pillow using `--input-dir /path/to/motion-combat-glbs --output-dir /path/to/finished-glbs`.
 
 The standard fighter uses a close crop fitted to the existing MakeHuman CC0 scalp. The [scalp and stubble pass](../../tools/characters/combat_buzz_cut.py) adds the faded hairline and skinned bristles after the surface pass. Its inputs are the finished standard GLB and an output filename.
+
+## Opponent models
+
+The new standard and heavy have different face geometry, grooming, builds and clothing. Both use role-fitted Blender Studio scan hands and retain the existing joint and equipment contracts. Their visible surfaces are built from the new head, gloves and clothing components. Rebuild each using the assembly command above with its RC2 role GLB as the reference and its three new components as inputs. [Faces](../enemy_art/faces/SOURCES.md) · [Hands and gloves](../enemy_art/hands/LICENSES.md) · [Wardrobe](../enemy_art/tailoring/SOURCES.md)
+
+## Mixamo performances
+
+The owner supplied the animation downloads from Adobe Mixamo. The source FBXs stay in the local `Mixamo Animation/` directory. Blender crops and fits actions to each established skeleton, and Godot saves the selected clips into game-specific libraries. The public source contains the rebuild tools and the independently playable base motions. The exported game embeds the adapted libraries in its resource pack. Adobe identifies video games as an allowed use. [Adobe Mixamo FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) · [Adobe-hosted distribution guidance](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400)
+
+From the repository root, use `sh tools/prepare_game_motion.sh` after placing the supplied FBXs in that folder, then launch the project normally. The build runs offline and writes one local game library per role. The pack excludes the downloaded FBXs.

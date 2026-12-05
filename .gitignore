@@ -4,3 +4,6 @@ build/
 *.log
 evidence/*.import
 __pycache__/
+/Mixamo Animation/*
+!/Mixamo Animation/.gdignore
+/actors/baked_performance/

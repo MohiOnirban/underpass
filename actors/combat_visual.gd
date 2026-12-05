@@ -8,6 +8,15 @@ const MODELS := {
 }
 const CYCLE_DISTANCE := {"walk": 1.342, "run": 2.514, "backstep": 0.932, "side_l": 1.02, "side_r": 1.02}
 const STRIKES := ["light", "light2", "heavy", "counter"]
+const LIGHT_VARIANTS := ["light_punch", "light_cross", "light_uppercut"]
+const HEAVY_VARIANTS := ["heavy", "heavy_kick", "heavy_roundhouse", "heavy_kick_right", "heavy_front",
+	"heavy_lunge", "heavy_knee", "heavy_sweep", "heavy_crescent"]
+const RUNNING_HEAVIES := ["heavy_kick_jump", "heavy_kick_double", "heavy_kick_air"]
+const COUNTER_VARIANTS := ["counter", "counter_chapa_alt", "heavy_armada", "heavy_kick_spin", "heavy_capoeira"]
+const CAPTURED_STRIKE_BONES := {
+	"LeftHand": "hand_l", "RightHand": "hand_r", "RightForeArm": "lowerarm_r",
+	"LeftToeBase": "ball_l", "RightToeBase": "ball_r", "LeftLeg": "calf_l",
+}
 const HANDOFF_FRACTION := 0.44
 
 var _model: Node3D
@@ -17,6 +26,8 @@ var _rig: Skeleton3D
 var _grip: BoneAttachment3D
 var _grip_pose: Transform3D
 var _belt: BoneAttachment3D
+var _baton_sheath: BoneAttachment3D
+var _sheath_pose: Transform3D
 var _held: Node3D
 var _stowed: Dictionary[String, Node3D] = {}
 var _weapon := "hands"
@@ -25,8 +36,17 @@ var _action := "idle"
 var _age := 0.0
 var _duration := 0.0
 var _playing := ""
+var _captured_performance := false
+var _unarmed_openings := 0
+var _unarmed_followups := 0
+var _unarmed_heavies := 0
+var _running_heavies := 0
+var _unarmed_counters := 0
+var _knife_followups := 0
+var _normal_hits := 0
 var _windup_fraction := 0.0
 var _contact_end_fraction := 0.0
+var _contact_start_pose := 0.42
 var _direction := Vector3.ZERO
 var _gait_phase := 0.0
 var _stride_scale := 1.0
@@ -34,11 +54,18 @@ var _boot_floor := 0.0
 var _moving := false
 var _running := false
 var _grounded := true
+var _turn_intent := 0.0
+var _turn_left := 0.0
+var _run_start_left := 0.0
+var _ready_left := 0.0
 var _pickup_target := Vector3.INF
 var _pickup_basis := Basis.IDENTITY
 var _pickup_basis_valid := false
-var _pickup_twist := Quaternion.IDENTITY
+var _grip_twist := Quaternion.IDENTITY
 var _pickup_transferred := false
+var _draw_weapon := ""
+var _draw_transferred := false
+var _draw_transfer_phase := HANDOFF_FRACTION
 var _heading := INF
 var _reach_arm: Vector3i
 var _spine: int
@@ -55,12 +82,14 @@ class Foot:
 	var weight := 0.0
 	var airborne := true
 	var side: float
+	var rest_height: float
 
 	func _init(rig: Skeleton3D, suffix: String) -> void:
 		leg = Vector3i(rig.find_bone("thigh_" + suffix),
 			rig.find_bone("calf_" + suffix), rig.find_bone("foot_" + suffix))
 		ball = rig.find_bone("ball_" + suffix)
 		side = 1.0 if suffix == "l" else -1.0
+		rest_height = rig.get_bone_global_rest(ball).origin.y
 
 
 func setup(role: String) -> void:
@@ -77,6 +106,7 @@ func setup(role: String) -> void:
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if role != "civilian": _wardrobe.append(piece)
 	_player = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_captured_performance = preload("res://actors/combat_performance.gd").install(_player, role)
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_rig = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_feet = [Foot.new(_rig, "l"), Foot.new(_rig, "r")]
@@ -107,10 +137,21 @@ func setup(role: String) -> void:
 		_belt.name = "EquipmentBelt"
 		_belt.bone_name = "pelvis"
 		_rig.add_child(_belt)
+		if _has_capture("equip_draw"):
+			_baton_sheath = BoneAttachment3D.new()
+			_baton_sheath.name = "BatonSheath"
+			_baton_sheath.bone_idx = _rig.find_bone("spine_03")
+			_rig.add_child(_baton_sheath)
+			var spine_rest := _rig.get_bone_global_rest(_baton_sheath.bone_idx)
+			var shoulder := _rig.get_bone_global_rest(_rig.find_bone("upperarm_r")).origin
+			var draw_pose := Transform3D(Basis.from_euler(Vector3(1.78, 0.32, 0.0)),
+				shoulder + Vector3(0.10, 0.145, -0.175))
+			_sheath_pose = spine_rest.affine_inverse() * draw_pose
 	_play("idle", 0.0, 1.0)
 
 
 func motion(speed: float, delta: float, local_direction: Vector3 = Vector3.ZERO) -> void:
+	_ready_left = maxf(0.0, _ready_left - delta)
 	var previous := _age
 	if _action != "idle":
 		_age += delta
@@ -122,7 +163,7 @@ func motion(speed: float, delta: float, local_direction: Vector3 = Vector3.ZERO)
 			_action = "idle"
 	var clip := ""
 	if _action in ["idle", "guard"]:
-		clip = _move_pose(speed, delta, local_direction, _grounded)
+		clip = "transition" if _turn_pose(speed, delta) else _move_pose(speed, delta, local_direction, _grounded)
 	elif _windup_fraction > 0.0 and _action in STRIKES:
 		var before := _strike_pose_time(previous)
 		var after := _strike_pose_time(_age)
@@ -133,7 +174,12 @@ func motion(speed: float, delta: float, local_direction: Vector3 = Vector3.ZERO)
 	if _action == "pickup":
 		_reach_for_pickup()
 		if _pickup_transferred:
-			_update_pickup_grip()
+			_settle_grip(0.47, 0.75)
+	elif not _draw_weapon.is_empty():
+		if _draw_transferred:
+			_settle_grip(_draw_transfer_phase, 0.80)
+		else:
+			_reach_for_draw()
 	elif _action == "hit":
 		_direct_hit_pose()
 	if _grounded and (_action in ["idle", "guard", "guard_hit", "pickup", "equip"]):
@@ -148,6 +194,7 @@ func motion(speed: float, delta: float, local_direction: Vector3 = Vector3.ZERO)
 func _move_pose(speed: float, delta: float, direction: Vector3, grounded: bool) -> String:
 	# March the gait by actual displacement. All locomotion clips share the same foot phase.
 	_moving = speed > (0.13 if _moving else 0.23)
+	var was_running := _running
 	_running = speed > (2.53 if _running else 2.80)
 	var clip := "idle"
 	if _moving:
@@ -160,18 +207,60 @@ func _move_pose(speed: float, delta: float, direction: Vector3, grounded: bool) 
 	var selected := "idle_armed" if clip == "idle" and _weapon != "hands" else clip
 	if _action == "guard":
 		selected = "guard" if clip == "idle" else "guard_" + clip
-	var previous_gait := _playing.trim_prefix("guard_")
+		if clip == "idle" and _age > 0.55 and _has_capture("guard_idle"):
+			selected = "guard_idle"
+		elif clip == "side_l" and _has_capture("side_l_ready"):
+			selected = "side_l_ready"
+	elif selected == "idle" and _ready_left > 0.0 and _has_capture("idle_ready"):
+		selected = "idle_ready"
+	elif selected == "idle_armed" and _ready_left > 0.0 and _has_capture("idle_fight"):
+		selected = "idle_fight"
+	var previous_gait := _playing.trim_prefix("guard_").trim_suffix("_ready")
+	if clip != "run" or not grounded:
+		_run_start_left = 0.0
 	if clip == "idle":
 		_play(selected, 0.19 if CYCLE_DISTANCE.has(previous_gait) else 0.13, 1.0)
 		return clip
 	var animation := _player.get_animation(selected)
 	var cadence := speed / (float(CYCLE_DISTANCE[clip]) * _stride_scale) if grounded else 0.0
+	if clip == "run" and grounded and not was_running:
+		var launch := "run_build" if (_weapon != "hands" or _ready_left > 0.0) and _has_capture("run_build") else "run_start"
+		if _has_capture(launch):
+			_run_start_left = 0.19
+			_play(launch, 0.08, _player.get_animation(launch).length / _run_start_left, true)
+	if _run_start_left > 0.0:
+		_run_start_left = maxf(0.0, _run_start_left - delta)
+		_gait_phase = fposmod(_gait_phase + cadence * delta, 1.0)
+		return "transition"
 	var changed := selected != _playing
-	_play(selected, 0.15 if CYCLE_DISTANCE.has(previous_gait) else 0.19, cadence * animation.length)
+	_play(selected, 0.15 if CYCLE_DISTANCE.has(previous_gait) or previous_gait in ["run_start", "run_build"] else 0.19,
+		cadence * animation.length)
 	if changed:
 		_player.seek(_gait_phase * animation.length, false)
 	_gait_phase = fposmod(_gait_phase + cadence * delta, 1.0)
 	return clip
+
+
+func _turn_pose(speed: float, delta: float) -> bool:
+	if not _captured_performance or not _grounded or _action != "idle" or speed > 2.15:
+		_turn_left = 0.0
+		return false
+	if _turn_left > 0.0:
+		_turn_left = maxf(0.0, _turn_left - delta)
+		return true
+	var angle := absf(_turn_intent)
+	if speed > 0.65 or angle < deg_to_rad(67.0) or angle > deg_to_rad(113.0):
+		return false
+	var clip := "turn_l" if _turn_intent > 0.0 else "turn_r"
+	if (_weapon != "hands" or _ready_left > 0.0) and _has_capture(clip + "_pivot"):
+		clip += "_pivot"
+	if not _has_capture(clip):
+		return false
+	# Start only from low speed. Let the step finish as walking speed builds,
+	# while a sprint or combat action still interrupts it immediately.
+	_turn_left = 0.31
+	_play(clip, 0.075, _player.get_animation(clip).length / _turn_left, true)
+	return true
 
 
 func _update_heading(speed: float, delta: float) -> void:
@@ -179,8 +268,9 @@ func _update_heading(speed: float, delta: float) -> void:
 	var turn := 0.0 if is_inf(_heading) else angle_difference(_heading, heading)
 	_heading = heading
 	if _action in ["idle", "guard"]:
-		var lag := clampf(_model.rotation.y - turn, -0.52, 0.52)
-		_model.rotation.y = lag * exp(-15.0 * delta)
+		var limit := 0.67 if _turn_left > 0.0 else 0.52
+		var lag := clampf(_model.rotation.y - turn, -limit, limit)
+		_model.rotation.y = lag * exp((-10.0 if _turn_left > 0.0 else -15.0) * delta)
 		_model.rotation.z = lerpf(_model.rotation.z, clampf(-turn * speed * 0.22, -0.15, 0.15),
 			1.0 - exp(-12.0 * delta))
 	else:
@@ -191,9 +281,9 @@ func _update_heading(speed: float, delta: float) -> void:
 func _strike_pose_time(seconds: float) -> float:
 	var phase := clampf(seconds / _duration, 0.0, 1.0)
 	if phase < _windup_fraction:
-		return 0.42 * phase / _windup_fraction
+		return _contact_start_pose * phase / _windup_fraction
 	if phase < _contact_end_fraction:
-		return lerpf(0.42, 0.59, inverse_lerp(_windup_fraction, _contact_end_fraction, phase))
+		return lerpf(_contact_start_pose, 0.59, inverse_lerp(_windup_fraction, _contact_end_fraction, phase))
 	return lerpf(0.59, 1.0, inverse_lerp(_contact_end_fraction, 1.0, phase))
 
 
@@ -206,6 +296,8 @@ func _ground_feet(clip: String, delta: float) -> void:
 		var sole := _rig.to_global(_rig.get_bone_global_pose(foot.ball).origin)
 		var phase := fposmod(_gait_phase + 0.5 * index, 1.0)
 		var planted := clip in ["", "idle"] or phase < support
+		if clip == "transition":
+			planted = sole.y < global_position.y + foot.rest_height + (0.025 if foot.airborne else 0.048)
 		var pitch := _rig.get_bone_global_pose(foot.leg.z).origin.y - _rig.get_bone_global_pose(foot.ball).origin.y
 		if not planted:
 			foot.airborne = true
@@ -331,6 +423,21 @@ func _reach_for_pickup() -> void:
 	_solve_chain(_reach_arm, wrist.origin.lerp(target, weight))
 
 
+func _reach_for_draw() -> void:
+	var weight := smoothstep(0.22, HANDOFF_FRACTION, _age / _duration)
+	if weight <= 0.0:
+		return
+	var wrist := _rig.get_bone_global_pose(_reach_arm.z)
+	var target := _draw_anchor().origin - wrist.basis * _grip_pose.origin
+	_solve_chain(_reach_arm, wrist.origin.lerp(target, weight))
+
+
+func _draw_anchor() -> Transform3D:
+	var stowed := _stowed[_draw_weapon]
+	var attachment := stowed.get_parent() as BoneAttachment3D
+	return _rig.get_bone_global_pose(attachment.bone_idx) * stowed.transform
+
+
 func _rotate_pose_bone(bone: int, direction: Vector3, angle: float) -> void:
 	var parent := _rig.get_bone_global_pose(_rig.get_bone_parent(bone)).basis
 	var axis := (parent.inverse() * direction).normalized()
@@ -347,8 +454,12 @@ func _direct_hit_pose() -> void:
 
 
 func perform(action: String, duration: float, local_direction: Vector3 = Vector3.ZERO,
-		windup_fraction := 0.0, contact_end_fraction := 0.0) -> void:
+		alternate := "") -> void:
 	_staged_weapon = ""
+	_turn_left = 0.0
+	_run_start_left = 0.0
+	_draw_weapon = ""
+	_draw_transferred = false
 	if action != "pickup":
 		_pickup_basis_valid = false
 		_pickup_transferred = false
@@ -358,8 +469,9 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 		_action = "idle"
 		return
 	_action = "guard_hit" if action == "guard" and duration > 0.0 and _player.has_animation("guard_hit") else action
-	_windup_fraction = windup_fraction
-	_contact_end_fraction = contact_end_fraction
+	if action in STRIKES or action in ["guard", "parry", "dodge", "hit"]:
+		_ready_left = 1.45
+	_windup_fraction = 0.0
 	_direction = local_direction
 	if action == "down":
 		for piece in _wardrobe:
@@ -369,11 +481,17 @@ func perform(action: String, duration: float, local_direction: Vector3 = Vector3
 				piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_age = 0.0
 	_duration = maxf(0.0, duration)
-	var clip := _action
+	var clip := _action if alternate.is_empty() else alternate
 	if action == "dodge":
-		if absf(local_direction.x) > absf(local_direction.z):
+		if _grounded and local_direction.z > 0.75 and _has_capture("dodge_hop"):
+			clip = "dodge_hop"
+		elif absf(local_direction.x) > absf(local_direction.z):
 			var side := "dodge_l" if local_direction.x > 0.0 else "dodge_r"
-			if _player.has_animation(side):
+			if side == "dodge_l" and local_direction.z < -0.43 and _has_capture("dodge_l_au"):
+				clip = "dodge_l_au"
+			elif _has_capture(side + "_ginga"):
+				clip = side + "_ginga"
+			elif _player.has_animation(side):
 				clip = side
 		elif local_direction.z < -0.2 and _player.has_animation("dodge_back"):
 			clip = "dodge_back"
@@ -400,24 +518,115 @@ func transfer_weapon(id: String) -> void:
 	_apply_weapon(id)
 	if _action == "pickup" and _pickup_basis_valid and is_instance_valid(_held):
 		var palm := held_transform().basis.orthonormalized().get_rotation_quaternion()
-		_pickup_twist = palm.inverse() * _pickup_basis.orthonormalized().get_rotation_quaternion()
+		_grip_twist = palm.inverse() * _pickup_basis.orthonormalized().get_rotation_quaternion()
 		_pickup_transferred = true
-		_update_pickup_grip()
+		_settle_grip(0.47, 0.75)
+	elif id == _draw_weapon and is_instance_valid(_held):
+		# The attachment can still show the previous skeleton update during this
+		# tick. Match the handle that was actually visible immediately before the swap.
+		var stowed := _stowed[id]
+		var wrist := _rig.get_bone_global_pose(_reach_arm.z)
+		var target := _rig.to_local(stowed.global_position) - wrist.basis * _grip_pose.origin
+		_solve_chain(_reach_arm, target)
+		var palm := held_transform().basis.orthonormalized().get_rotation_quaternion()
+		_grip_twist = palm.inverse() * stowed.global_basis.orthonormalized().get_rotation_quaternion()
+		_draw_transferred = true
+		_draw_transfer_phase = _age / _duration
+		_settle_grip(_draw_transfer_phase, 0.80)
 
 
-func _update_pickup_grip() -> void:
+func _settle_grip(begin: float, end: float) -> void:
 	if not is_instance_valid(_held):
 		return
-	var settle := smoothstep(0.47, 0.75, _age / _duration)
-	_held.basis = _grip_pose.basis * Basis(_pickup_twist.slerp(Quaternion.IDENTITY, settle))
+	var settle := smoothstep(begin, end, _age / _duration)
+	_held.basis = _grip_pose.basis * Basis(_grip_twist.slerp(Quaternion.IDENTITY, settle))
 
 
-func perform_attack(action: String, duration: float, windup_fraction: float, contact_end_fraction: float) -> void:
-	perform(action, duration, Vector3.ZERO, windup_fraction, contact_end_fraction)
+func perform_attack(action: String, duration: float, windup_fraction: float, contact_end_fraction: float,
+		sprint_entry := false) -> void:
+	var alternate := _attack_variant(action, sprint_entry) if _captured_performance else ""
+	perform(action, duration, Vector3.ZERO, alternate if _has_capture(alternate) else "")
+	_windup_fraction = windup_fraction
+	_contact_end_fraction = contact_end_fraction
+	# The sweep resolves on its first reachable frame. Match that frame to
+	# the captured extension at 49% of the clip.
+	_contact_start_pose = 0.49 if _has_capture(_playing) else 0.42
 
 
-func set_locomotion_grounded(grounded: bool) -> void:
+func _attack_variant(action: String, sprint_entry: bool) -> String:
+	if _weapon == "knife" and action == "light2":
+		_knife_followups += 1
+		return "light2_knife_thrust" if _knife_followups % 2 == 0 else ""
+	if _weapon != "hands":
+		return ""
+	match action:
+		"light":
+			_unarmed_openings += 1
+			if _unarmed_openings % 4 == 0:
+				var index := floori(float(_unarmed_openings - 1) / 4.0)
+				return LIGHT_VARIANTS[index % LIGHT_VARIANTS.size()]
+		"light2":
+			_unarmed_followups += 1
+			if _unarmed_followups % 2 == 0:
+				return "light2_elbow"
+		"heavy":
+			if sprint_entry and _grounded:
+				var index := _running_heavies % RUNNING_HEAVIES.size()
+				_running_heavies += 1
+				return RUNNING_HEAVIES[index]
+			var index := _unarmed_heavies % HEAVY_VARIANTS.size()
+			_unarmed_heavies += 1
+			return HEAVY_VARIANTS[index]
+		"counter":
+			var index := _unarmed_counters % COUNTER_VARIANTS.size()
+			_unarmed_counters += 1
+			return COUNTER_VARIANTS[index]
+	return ""
+
+
+func perform_equip(id: String, duration: float) -> void:
+	var draw := "equip_draw" if id == "baton" else "equip_draw_underarm"
+	var use_draw := _stowed.has(id) and _has_capture(draw)
+	perform("equip", duration, Vector3.ZERO, draw if use_draw else "")
+	if use_draw:
+		_draw_weapon = id
+
+
+func perform_reaction(action: String, duration: float, direction: Vector3, severity: String) -> void:
+	var alternate := ""
+	if action == "hit" and severity == "normal" and _has_capture("hit_alt"):
+		_normal_hits += 1
+		if _normal_hits % 2 == 0:
+			alternate = "hit_alt"
+	elif action == "down":
+		if severity == "sweep" and _has_capture("down_sweep"):
+			alternate = "down_sweep"
+		elif direction.z > 0.54 and _has_capture("down_forward"):
+			alternate = "down_forward"
+		elif (severity in ["strong", "sweep"] or absf(direction.x) > 0.55) and _has_capture("down_alt"):
+			alternate = "down_alt"
+	perform(action, duration, direction, alternate)
+
+
+func strike_contact_bone() -> String:
+	if _action not in STRIKES or not _has_capture(_playing):
+		return ""
+	var marker: String = _player.get_animation(_playing).get_meta("source_marker", "")
+	return CAPTURED_STRIKE_BONES.get(marker, "")
+
+
+func is_sweep_strike() -> bool:
+	return _action == "heavy" and _playing == "heavy_sweep"
+
+
+func _has_capture(clip: String) -> bool:
+	return _captured_performance and not clip.is_empty() and _player.has_animation(clip) and (
+		_player.get_animation(clip).has_meta("captured_performance"))
+
+
+func set_locomotion_grounded(grounded: bool, turn_intent := 0.0) -> void:
 	_grounded = grounded
+	_turn_intent = turn_intent
 
 
 func set_pickup_target(target: Vector3) -> void:
@@ -456,6 +665,10 @@ func _apply_weapon(id: String) -> void:
 
 func _make_stowed_weapon(id: String) -> Node3D:
 	var weapon := weapon_mesh(id)
+	if id == "baton" and _baton_sheath:
+		_baton_sheath.add_child(weapon)
+		weapon.transform = _sheath_pose
+		return weapon
 	_belt.add_child(weapon)
 	if id == "knife":
 		var leather := _material(Color(0.105, 0.092, 0.072), 0.0, 0.89)
@@ -470,7 +683,8 @@ func _make_stowed_weapon(id: String) -> Node3D:
 
 func _play(clip: String, blend: float, speed: float, restart := false) -> void:
 	var animation := _player.get_animation(clip)
-	if clip in ["idle", "idle_armed", "walk", "run", "backstep", "side_l", "side_r"] or clip.begins_with("guard_"):
+	if clip in ["idle", "idle_armed", "idle_ready", "idle_fight", "side_l_ready"] or CYCLE_DISTANCE.has(clip) \
+			or clip.begins_with("guard_") or (clip == "guard" and _has_capture(clip)):
 		animation.loop_mode = Animation.LOOP_LINEAR
 	if clip != _playing or restart:
 		if restart and clip == _playing:

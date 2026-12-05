@@ -64,6 +64,7 @@ var _tired_cue_left := 0.0
 var _sprinting := false
 var _sprint_exhausted := false
 var _dodge_heading := Vector3.ZERO
+var _turn_intent := 0.0
 var _stride_distance := 0.0
 var _queued_equipment := ""
 var _employing := ""
@@ -118,6 +119,8 @@ func face_toward(point: Vector3, max_turn: float = INF) -> void:
 	var direction := point - global_position
 	if Vector2(direction.x, direction.z).length_squared() > 0.0001:
 		var heading := atan2(direction.x, direction.z)
+		if action == "idle" and not is_inf(max_turn):
+			_turn_intent = angle_difference(rotation.y, heading)
 		rotation.y = heading if is_inf(max_turn) else rotate_toward(rotation.y, heading, max_turn)
 
 
@@ -257,7 +260,7 @@ func _physics_process(delta: float) -> void:
 	var speed := travel.length() / delta
 	var local_direction := global_basis.inverse() * travel.normalized()
 	if is_instance_valid(_visual):
-		_visual.set_locomotion_grounded(is_on_floor())
+		_visual.set_locomotion_grounded(is_on_floor(), _turn_intent)
 		_visual.motion(speed, delta, local_direction)
 	# The wrist now carries the pose for this physics tick. Transfer ownership
 	# only after that pose is visible, so the floor and held models agree.
@@ -273,6 +276,7 @@ func _physics_process(delta: float) -> void:
 			_stride_distance -= stride
 			cue.emit("sprint" if _sprinting else "step", global_position)
 	_intent = Vector3.ZERO
+	_turn_intent = 0.0
 
 
 func _footstep_spacing(speed: float, local_direction: Vector3) -> float:
@@ -487,11 +491,14 @@ func _receive_strike(attacker: CharacterBody3D, damage: float, heavy: bool, coun
 	var reaction_time := 0.37 if heavy else 0.24
 	if kind == "guard_break":
 		reaction_time = 0.62
-	_take_recoil(attacker, reaction_time, 2.55 if heavy else 1.42)
+	var severity := "strong" if heavy or kind == "guard_break" else "normal"
+	if attacker._visual.is_sweep_strike():
+		severity = "sweep"
+	_take_recoil(attacker, reaction_time, 2.55 if heavy else 1.42, severity)
 	return kind
 
 
-func _take_recoil(from: CharacterBody3D, seconds: float, force: float) -> void:
+func _take_recoil(from: CharacterBody3D, seconds: float, force: float, severity := "") -> void:
 	var direction := global_position - from.global_position
 	direction.y = 0.0
 	_impulse = direction.normalized() * force
@@ -505,10 +512,10 @@ func _take_recoil(from: CharacterBody3D, seconds: float, force: float) -> void:
 	if hp <= 0.0:
 		collision_layer = 0
 		collision_mask = WORLD_LAYER
-		_enter_action("down", 0.76, global_basis.inverse() * direction.normalized())
+		_enter_action("down", 0.76, global_basis.inverse() * direction.normalized(), severity)
 		cue.emit("down", global_position)
 	else:
-		_enter_action("hit", seconds, global_basis.inverse() * direction.normalized())
+		_enter_action("hit", seconds, global_basis.inverse() * direction.normalized(), severity)
 	if interrupted_equip and is_instance_valid(_visual):
 		_visual.equip(weapon)
 
@@ -563,7 +570,7 @@ func _begin_hand_transfer(next: String) -> void:
 	cue.emit(next, global_position)
 
 
-func _enter_action(next: String, duration: float, direction := Vector3.ZERO) -> void:
+func _enter_action(next: String, duration: float, direction := Vector3.ZERO, severity := "") -> void:
 	action = next
 	_phase_elapsed = 0.0
 	_duration = duration
@@ -574,6 +581,11 @@ func _enter_action(next: String, duration: float, direction := Vector3.ZERO) -> 
 		attack_progress = 0.0
 	if is_instance_valid(_visual):
 		if next in ATTACKS:
-			_visual.perform_attack(next, duration, _windup / duration, _contact_end / duration)
+			var sprint_entry := _sprinting and _intent.dot(global_basis.z) > 3.0
+			_visual.perform_attack(next, duration, _windup / duration, _contact_end / duration, sprint_entry)
+		elif next == "equip":
+			_visual.perform_equip(_employing, duration)
+		elif next in ["hit", "down"]:
+			_visual.perform_reaction(next, duration, direction, severity)
 		else:
 			_visual.perform("idle" if _pickup_approach_left > 0.0 else next, duration, direction)
