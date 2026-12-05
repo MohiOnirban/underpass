@@ -29,4 +29,4 @@ Creative integration: retain both approved ferry endings; verify a full route th
 - [x] Build one playable unarmed encounter in the existing passage. Walk, strike, defend and pick up the defeated fighter's weapon; examine the real camera, contact and animation before adding opponents.
 - [x] Refine that encounter and extend it to a short escalating crossing. Verify both approaches, guard/counter, inventory, defeat, retry and the north stair escape.
 - [x] Inspect gameplay recordings with sound, wide and close stills, collision at corners/stairs, settings and 1080p frame times. Audit art_direction/combat/QUALITY_GATE.md and document evidence and limits.
-- [ ] Package and verify the Mac game, publish evidence, source, license records and a current handoff.
+- [x] Package and verify the Mac game, publish evidence, source, license records and a current handoff.

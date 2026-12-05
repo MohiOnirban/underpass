@@ -61,3 +61,6 @@ Verified all six input routes with 981 assertions on the first Mac PCK, recorded
 
 ## 2026-12-05 08:16 CST (Asia/Shanghai)
 The final signed PCK passed all 981 input checks. Its full graphical crossing completed in 179.92 s with 3 fighters still active. Recorded all 5,429 rendered frames and stereo audio, inspected the final gangway, first counter, stair fight and picked-up equipment, and confirmed unclipped Settings layouts at 960 × 540 and 1920 × 1080. Final M1 results across four views averaged 51.4–58.8 FPS at default 720p Cinematic and 64.9–74.9 at 1080p Performance with 75% scale. [Test evidence](../TEST_REPORT.md) · [Benchmark](../evidence/combat/performance.md).
+
+## 2026-12-05 08:20 CST (Asia/Shanghai)
+Published [The Last Ferry RC1](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc1) from commit 9368b70. GitHub reports the same full SHA-256 digests as the tested 237,029,035-byte Mac ZIP and the 175,583,715-byte stereo recording. Anonymous HTTP range requests returned 206 for both assets and matched the local file headers.
