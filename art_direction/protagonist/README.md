@@ -1,0 +1,3 @@
+# UNDERPASS — Character reference pack
+
+Six original-resolution generated concept images for the existing protagonist. Use the full-body turnaround as the silhouette target, the face and clothing sheets for visual details, and the animation sheet for qualitative motion reference. These are not meshes, UV texture maps, rigs or motion-capture files. Source or create compatible licensed 3D assets and animations separately. Preserve the existing project and verify character quality in actual gameplay. Minor appearance differences between concept sheets should be resolved into one consistent character design.

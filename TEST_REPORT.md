@@ -63,6 +63,8 @@ The ZIP passed an integrity test. Extracting it with `ditto` produced an ad-hoc 
 | Complete crossing | 229,975,589 | `07d61029f2ac4aadecdef527bedf8a2f0169728ff50ecec0bfe1ae05d9be0865` |
 | Movement study | 32,395,430 | `811900f6c520cab718161e189c935bbd7a60011a1cbd5ee1e020b807d00df0df` |
 
+At 2026-12-05 13:13 CST (Asia/Shanghai), all three public downloads matched the byte counts and SHA-256 values above. The release tag resolves to `40f4ce7`. [Published RC2](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc2)
+
 ## 2.0.0 RC1 distribution and rendered inspection
 
 Verified on 2026-12-05 at 08:16 CST (Asia/Shanghai). The Mac archive contains a universal arm64/x86_64 app. It passed ZIP integrity and strict deep code-signature checks, and its own executable launched on the M1. The app is ad-hoc signed, and Gatekeeper’s command-line assessment returned rejected. README.md includes the per-app first-launch option. No Intel run or freshly downloaded quarantined launch was performed.

@@ -3,3 +3,4 @@
 build/
 *.log
 evidence/*.import
+__pycache__/

@@ -85,3 +85,15 @@ The Mac ZIP launched after extraction. Its movie completed the crossing at 182.5
 ## 2026-12-05 12:48 CST (Asia/Shanghai)
 
 Measured the frozen game at native 720p Cinematic, native 1080p Cinematic and Performance, and scaled 1080p Performance. Default 720p averaged 45.0–62.6 FPS across four views. At native 1080p, Performance kept p99 at or below 33.11 ms across all four scenes. The 60%-scale late fight averaged 58.2 FPS. Added the fixed-camera Git comparison, gait traces, both release films' checksums, packaged screenshots and per-event timing to the test record. [Release evidence](../TEST_REPORT.md#final-mac-recording-and-movement-comparison) · [Benchmark conditions](../evidence/combat-refinement/performance.md)
+
+## 2026-12-05 13:08 CST (Asia/Shanghai)
+
+Archived the six character references, preserving their bytes under their actual WebP file type. Separate head, anatomy, and tailoring workstreams are fitting new source material to the protagonist's existing bind skeleton. The first scanned-head candidate had closed eyelids and mismatched texture landmarks, so a different base is being evaluated for sheet 04 and working expressions. RC2 is the public comparison build.
+
+## 2026-12-05 13:13 CST (Asia/Shanghai)
+
+Published v2.0.0-rc2 at commit `40f4ce7`. Downloaded all three public assets, 519,701,704 bytes in total. Each size and SHA-256 matched GitHub’s release receipt and the locally tested file. The existing story and combat tags are intact. [Play or watch RC2](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc2) · [Hashes and reproduction](../TEST_REPORT.md#mac-distribution)
+
+## 2026-12-05 13:35 CST (Asia/Shanghai)
+
+The public RC2 checksum verification completed for all three downloads. The new civilian now runs in a separate copy of Passage 14 with new Vitruvian anatomy and expressions, scanned Blender Studio hands, skin/fabric textures and fitted clothing. The first native camera views caught untextured white hair, hidden irises and visible sleeve ridges. Subsequent builds restored dark hair in Godot and the team is reviewing finer cards, the jaw and the shoulder in neutral, guard and movement poses. The skinned footwear test now includes every material surface. On the staged game it sampled 33,736 vertices on eight surfaces and passed both pickups, an outer reach and a camera orbit. Enemy references have been archived. [Protagonist sheets](../art_direction/protagonist/README.md) · [Enemy sheets](../art_direction/enemies/README.md)

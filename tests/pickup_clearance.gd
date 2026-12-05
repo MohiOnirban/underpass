@@ -5,6 +5,7 @@ var rig: Skeleton3D
 var vertices: PackedVector3Array
 var joints: PackedInt32Array
 var weights: PackedFloat32Array
+var influence_offsets := PackedInt32Array()
 var vertex_sides := PackedByteArray()
 var bones := PackedInt32Array()
 var binds: Array[Transform3D] = []
@@ -17,10 +18,25 @@ var longest_below := {}
 func _prepare_footwear() -> void:
 	rig = player.find_children("*", "Skeleton3D", true, false)[0]
 	var boots := player.find_child("Cloth_boots", true, false) as MeshInstance3D
-	var arrays := boots.mesh.surface_get_arrays(0)
-	vertices = arrays[Mesh.ARRAY_VERTEX]
-	joints = arrays[Mesh.ARRAY_BONES]
-	weights = arrays[Mesh.ARRAY_WEIGHTS]
+	check(boots != null and boots.mesh != null and boots.skin != null, "Locate skinned gameplay footwear")
+	if failed: return
+	for surface in boots.mesh.get_surface_count():
+		var arrays := boots.mesh.surface_get_arrays(surface)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var influences: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		check(not positions.is_empty() and indices.size() == influences.size() and
+			indices.size() in [4 * positions.size(), 8 * positions.size()],
+			"Every boot surface has complete skinning data")
+		if failed: return
+		var stride := indices.size() / positions.size()
+		for vertex in positions.size():
+			influence_offsets.append(joints.size() + vertex * stride)
+		vertices.append_array(positions)
+		joints.append_array(indices)
+		weights.append_array(influences)
+	influence_offsets.append(joints.size())
+	print("FOOTWEAR sampled_vertices=", vertices.size(), " surfaces=", boots.mesh.get_surface_count())
 	var left := rig.get_bone_global_rest(rig.find_bone("foot_l")).origin
 	var right := rig.get_bone_global_rest(rig.find_bone("foot_r")).origin
 	for vertex in vertices:
@@ -40,6 +56,7 @@ func _physics_process(delta: float) -> void:
 	if failed or not is_instance_valid(player) or game.state != "play" or player.action != "pickup" or player._duration <= 0.0: return
 	if not is_instance_valid(rig): _prepare_footwear()
 	if failed: return
+	if failed: return
 	var floor_y := PackedFloat32Array()
 	for side in ["l","r"]:
 		var toe := rig.to_global(rig.get_bone_global_pose(rig.find_bone("ball_" + side)).origin)
@@ -54,11 +71,9 @@ func _physics_process(delta: float) -> void:
 	for i in bones.size():
 		matrices.append(rig.get_bone_global_pose(bones[i]) * binds[i])
 	var clearances := PackedFloat32Array([INF, INF])
-	var stride := joints.size() / vertices.size()
 	for i in vertices.size():
 		var position := Vector3.ZERO
-		for k in stride:
-			var influence := i * stride + k
+		for influence in range(influence_offsets[i], influence_offsets[i + 1]):
 			var weight := weights[influence]
 			if weight > 0.00001:
 				position += (matrices[joints[influence]] * vertices[i]) * weight

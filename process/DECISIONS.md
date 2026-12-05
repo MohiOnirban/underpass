@@ -28,3 +28,11 @@ Keep the captured 1.8 m/s walk and 4.6 m/s sprint. A stride test now compares pl
 ## 2026-12-05 12:48 CST (Asia/Shanghai)
 
 Keep lighting and resolution independently selectable. Document native 1080p Performance with a 30 FPS cap as the measured fidelity option for M1. Report averages and frame-time percentiles together when discussing the faster scaled options. Use the Mac ZIP's content hash and real input recordings to identify the accepted build.
+
+## 2026-12-05 13:08 CST (Asia/Shanghai)
+
+The user's character-sheet review supersedes the RC2 cast as the artistic target. Build a new civilian first, retaining the combat skeleton, captured motion and gameplay contracts. The head, hands, hair, outerwear, boots and satchel need new visible geometry and materials. Follow the front/back turnaround for the satchel at his left hip, with the strap over his right shoulder. Close-ups and the normal moving game camera are both required before extending the process to enemies. The six supplied sheets are design references. [Character pack](../art_direction/protagonist/README.md)
+
+## 2026-12-05 13:13 CST (Asia/Shanghai)
+
+Use the six enemy sheets for the existing standard and heavy fighters after the protagonist review. Their clothing and faces can share the new production method. The veteran comparison provides visual context. The requested model assignment is GPT-6.2 Astra High for the lead and GPT-6.2 Sol High for specialists.

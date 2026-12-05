@@ -37,4 +37,14 @@ Creative integration: retain both approved ferry endings; verify a full route th
 - [x] Retarget captured human gait onto the three existing rigs. Compare motion and planted-foot travel through walking, running, turns and stops.
 - [x] Review the new passage surfaces, character materials and practical lighting in close and wide gameplay views.
 - [x] Verify orbit, configurable follow distance, walls and ceilings, contact and recovery, opposition, visible drops, pickup interruption and equipment timing.
-- [ ] Refine the integrated encounter using successive recorded runs. Profile 1080p, replay both entries and escape routes, export, inspect and publish the tested Mac build.
+- [x] Refine the integrated encounter using successive recorded runs. Profile 1080p, replay both entries and escape routes, export, inspect and publish the tested Mac build.
+
+Release verified 2026-12-05 13:13 CST (Asia/Shanghai). [RC2 downloads and films](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc2) · [QA and limitations](../TEST_REPORT.md)
+
+## Protagonist replacement · 2026-12-05 13:08 CST (Asia/Shanghai)
+
+- [x] Store and inspect the six supplied sheets. Use sheet 02 for proportions, 03 for clothing construction, 04 for the face, and 05 for motion.
+- [ ] Replace the civilian's visible head, hair, anatomy, hands, clothes, boots and satchel. Record the source and redistribution terms of each component.
+- [ ] Fit the new surfaces to the active game skeleton. Verify expressions, wrist contact, sole clearance, camera framing and captured motion inside the actual crossing.
+- [ ] Review the independent playable candidate beside RC2 and the sheets. Publish footage and a separate Mac build once its input and visual checks pass.
+- [ ] Assess the two enemy replacements after the protagonist's visual and movement review.
