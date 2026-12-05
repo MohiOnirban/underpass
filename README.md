@@ -8,12 +8,12 @@ UNDERPASS is a compact, offline third-person survival game for keyboard and mous
 
 ## Play on Windows or Mac
 
-- **Windows x86-64** — Extract the entire ZIP and launch **UNDERPASS.exe** from its folder. Keep **UNDERPASS.pck** beside the executable. [Download Windows](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc3/UNDERPASS-Windows-x86_64-2.0.0-rc3.zip)
-- **Mac** — Extract the ZIP and open **UNDERPASS.app**. The universal app is ad-hoc signed. If macOS blocks its first launch, use **Open Anyway** in **System Settings → Privacy & Security**. [Download Mac](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc3/UNDERPASS-macOS-2.0.0-rc3.zip) · [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
+- **Windows x86-64** — Extract the entire ZIP and launch **UNDERPASS.exe** from its folder. Keep **UNDERPASS.pck** beside the executable. [Download Windows](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc4/UNDERPASS-Windows-x86_64-2.0.0-rc4.zip)
+- **Mac** — Extract the ZIP and open **UNDERPASS.app**. The universal app is ad-hoc signed. If macOS blocks its first launch, use **Open Anyway** in **System Settings → Privacy & Security**. [Download Mac](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc4/UNDERPASS-macOS-2.0.0-rc4.zip) · [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
 Choose **Enter the crossing**. Both downloads contain the complete offline game with Remy and the captured performances. [Watch the opening encounter with game audio](https://github.com/MohiOnirban/underpass/releases/download/v2.0.0-rc3/UNDERPASS-2.0.0-rc3-opening.mp4)
 
-Descend the south stairs. Hold right click to guard. Guard just before contact and strike while your opponent recoils for a counter. Press **E** near a fallen weapon to take it. Listen for the ferry horns and head up the north stairs when the boarding lights come on. The crossing has a fast retry and stores display, sound and control settings locally.
+Descend the south stairs. Hold right click to guard. Guard just before contact and strike while your opponent recoils for a counter. Press **E** near a fallen weapon to take it. Listen for the ferry horns and head up the north stairs when the boarding lights come on. Remy has 276 HP and each enemy has 46 HP. Each opponent defeated restores 20% of Remy’s maximum health, capped at full. The crossing has a fast retry and stores display, sound and control settings locally.
 
 | Action | Control |
 | --- | --- |

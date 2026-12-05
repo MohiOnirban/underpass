@@ -16,6 +16,8 @@ const PICKUP_ARM_REACH := 0.70
 const PICKUP_APPROACH_TIME := 0.68
 const EQUIPMENT_TRANSFER_FRACTION := 0.44
 const MAX_STAMINA := 100.0
+const ENEMY_MAX_HP := 46.0
+const PLAYER_MAX_HP := ENEMY_MAX_HP * 6.0
 const WEAPONS := ["hands", "knife", "baton"]
 const REACH := {"hands": 1.28, "knife": 1.48, "baton": 1.82}
 const SWEEP_ARCS := {"hands": Vector2(0.49, 0.64), "knife": Vector2(0.55, 0.75), "baton": Vector2(0.75, 0.94)}
@@ -25,8 +27,8 @@ const ATTACKS := ["light", "light2", "heavy", "counter"]
 
 var role := "civilian"
 var weapon := "hands"
-var hp := 100.0
-var max_hp := 100.0
+var hp := PLAYER_MAX_HP
+var max_hp := PLAYER_MAX_HP
 var stamina := MAX_STAMINA
 var action := "idle"
 var attack_phase := ""
@@ -79,11 +81,7 @@ func _ready() -> void:
 	if role == "heavy":
 		capsule_radius = 0.40
 		capsule_height = 1.88
-		max_hp = 86.0
-	elif role == "standard":
-		max_hp = 46.0
-	if seasoned:
-		max_hp = 129.0 if role == "heavy" else 72.0
+	max_hp = PLAYER_MAX_HP if role == "civilian" else ENEMY_MAX_HP
 	hp = max_hp
 	collision_layer = PLAYER_LAYER if role == "civilian" else ENEMY_LAYER
 	collision_mask = FIGHTER_MASK

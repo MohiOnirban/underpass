@@ -64,7 +64,7 @@ func _input(event: InputEvent) -> void:
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 1 or args[0] not in ["encounter","equipment","edge-pickup","camera","crossing","wall","retry","pressure","interrupted-pickup","survival","ferry-call"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
+	if args.size() != 1 or args[0] not in ["encounter","equipment","edge-pickup","camera","crossing","wall","retry","pressure","interrupted-pickup","survival","ferry-call","health"] or OS.get_environment("UNDERPASS_DATA_DIR").is_empty():
 		push_error("Supply an isolated UNDERPASS_DATA_DIR and a supported combat route.")
 		get_tree().quit(2)
 		return
@@ -433,11 +433,17 @@ func _play() -> void:
 	player = game.player
 	check(is_instance_valid(player) and game.state == "play", "Title button starts the crossing")
 	if failed: return
-	player.impact.connect(_impact)
+	if route != "health": player.impact.connect(_impact)
 	if route in HANDOFF_ROUTES: player.equipped.connect(_observe_pickup)
 	check(player.weapon == "hands" and game.owned == ["hands"] and player.camera.current, "Player starts unarmed in third person")
 	mark("south-landing")
 	await frames(16)
+	if route == "health":
+		health_route()
+		if not failed:
+			print("PASS health %d checks" % checked)
+			get_tree().quit()
+		return
 	if route == "camera":
 		await camera_distance_route()
 		if not failed:
@@ -474,6 +480,32 @@ func _play() -> void:
 	if failed: return
 	print("PASS %s %d checks" % [route, checked])
 	get_tree().quit()
+
+func health_route() -> void:
+	check(player.hp == 276.0 and player.max_hp == 276.0, "Remy starts at full health")
+	game._begin_wave()
+	game._begin_wave()
+	for enemy in game.enemies:
+		check(enemy.hp == 46.0 and enemy.max_hp * 6.0 == player.max_hp, "Every enemy starts with one sixth of Remy's health")
+	var first = game.enemies[0]
+	var second = game.enemies[1]
+	var last = game.enemies[2]
+	# Set up damage levels and invoke the same contact resolver used by a swept attack.
+	player.hp = 100.0
+	player._resolve_contact(first, first.global_position + Vector3.UP)
+	check(is_equal_approx(player.hp, 100.0) and game.victories == 0, "A nonlethal strike does not heal")
+	first.hp = 1.0
+	player._resolve_contact(first, first.global_position + Vector3.UP)
+	check(is_equal_approx(player.hp, 155.2) and game.victories == 1 and second.hp > 0.0, "A defeat immediately restores 20% while other enemies remain")
+	check(game.message.contains("20% health restored") and game.items.get_child_count() == 1, "The heal and dropped weapon are reported together")
+	player.hp = player.max_hp - 10.0
+	second.hp = 1.0
+	player._resolve_contact(second, second.global_position + Vector3.UP)
+	check(is_equal_approx(player.hp, player.max_hp) and game.victories == 2, "Healing cannot exceed full health")
+	player.hp = 100.0
+	last.hp = 1.0
+	player._resolve_contact(last, last.global_position + Vector3.UP)
+	check(is_equal_approx(player.hp, 155.2) and game.victories == 3 and game.next_wave_in > 0.0, "Clearing a wave grants one heal and schedules the next wave")
 
 func nearest_enemy():
 	var nearest = null
@@ -569,7 +601,7 @@ func challenge() -> void:
 	for tick in 21000:
 		if failed: return
 		if game.state != "play" or game.level.gate_open: break
-		if route == "crossing" and game.wave >= 6 and (player.hp < 62.0 or game.seconds_to_berth() < 31.0):
+		if route == "crossing" and game.wave >= 6 and (player.hp < player.max_hp * 0.62 or game.seconds_to_berth() < 31.0):
 			mark("withdraw-to-ferry")
 			mouse(MOUSE_BUTTON_RIGHT, false)
 			await evade_until_berth(true)

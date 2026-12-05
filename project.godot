@@ -3,7 +3,7 @@ config_version=5
 [application]
 config/name="UNDERPASS"
 config/description="One crossing before the last ferry."
-config/version="2.0.0-rc3"
+config/version="2.0.0-rc4"
 config/features=PackedStringArray("4.7", "Forward Plus")
 run/main_scene="res://core/combat.tscn"
 config/icon="res://core/icon.svg"

@@ -113,3 +113,7 @@ Built the complete crossing for Windows x86-64 and universal macOS with the owne
 ## 2026-12-05 14:59 CST (Asia/Shanghai)
 
 Published both playable ZIPs and the opening film at tag v2.0.0-rc3, commit `3d5addf`. All three GitHub file sizes and SHA-256 receipts matched local artifacts. Verified the first and last 64 KiB of each public download. A native Windows runner extracted the actual public ZIP, started the game headlessly, and replayed the full crossing against the included PCK. The late M1 fight averaged 56.1 FPS at 720p Cinematic and 69.4 FPS at 1080p output with Performance lighting and 75% 3D scale. [Windows QA](https://github.com/MohiOnirban/underpass/actions/runs/47491575393) · [Release](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc3)
+
+## 2026-12-05 15:18 CST (Asia/Shanghai)
+
+Implemented the requested 1:6 enemy-to-Remy health ratio and healing after each defeat. All ten source routes passed 1,127 checks. The signed Mac ZIP passed health and crossing on its frozen pack. Exported and checked the Windows ZIP. [RC4 test report](../TEST_REPORT.md#remy-health-balance-rc4)

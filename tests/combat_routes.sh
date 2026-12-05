@@ -8,7 +8,7 @@ echo "Combat route logs: $work"
 scene=res://tests/combat_route.tscn
 footwear_scene=res://tests/pickup_clearance.tscn
 regression="crossing wall survival retry interrupted-pickup ferry-call"
-routes="$regression equipment edge-pickup camera"
+routes="$regression equipment edge-pickup camera health"
 if [ "$#" -eq 1 ]; then
     app=$(CDPATH= cd -- "$1" && pwd)
     pack="$app/Contents/Resources/UNDERPASS.pck"

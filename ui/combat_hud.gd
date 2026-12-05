@@ -285,7 +285,7 @@ func _process(_delta: float) -> void:
 	breath.value = p.stamina
 	equipment.text = {"hands":"EMPTY HANDS","knife":"KNIFE","baton":"BATON"}.get(p.weapon,"")
 	if p.stamina < 18: equipment.text += "   /   WINDED"
-	elif p.hp < 25: equipment.text += "   /   HURT"
+	elif p.hp < p.max_hp * 0.25: equipment.text += "   /   HURT"
 	status.text = director.status_line
 	caption.text = director.message if director.message_left > 0 else ""
 	prompt.text = director.feedback if director.feedback_left > 0.0 else ""

@@ -371,3 +371,16 @@ Each assembled opponent has 10 visible meshes, 53 joints, and the existing 34 ba
 At 1920 × 1080 output with Performance lighting and 75% 3D scale, the same four views averaged 89.7, 78.9, 75.3 and 69.4 FPS respectively. The late sample had a 16.84 ms 95th percentile. The short runs used an uncapped frame rate.
 
 **Published-release check, 2026-12-05 14:59 CST (Asia/Shanghai).** The Windows runner downloaded the public ZIP, extracted and launched UNDERPASS.exe headlessly, and checked its startup log and exit code. The matching official Windows Godot 4.7.2 executable then ran an external input replay on that same published PCK. It passed 364 crossing checks. Windows GPU rendering was outside this headless run. GitHub’s size and SHA-256 receipts matched all three artifacts above, and independent public range requests returned the tested first and last 65,536 bytes of every file. [Native Windows run](https://github.com/MohiOnirban/underpass/actions/runs/47491575393) · [Release files](https://github.com/MohiOnirban/underpass/releases/tag/v2.0.0-rc3)
+
+## Remy health balance RC4
+
+2026-12-05 15:18 CST (Asia/Shanghai). Every enemy starts at 46 HP and Remy starts at 276 HP. A defeat grants up to 55.2 HP immediately. The health fixture verified the opening, seasoned standard and heavy ratio, no heal on a nonlethal strike, healing with a live enemy present, the health cap, simultaneous weapon-drop feedback, and exactly one heal on the last defeat of a wave.
+
+All ten source routes passed 1,127 checks, including retry after defeat. The Mac export passed its ad-hoc signature check and repeated health (13 checks) and crossing (298 checks) against the shipped pack. The replay boarded at 182.45 game seconds with 242.3 HP, 19 opponents downed and two alive. Opened the packaged Mac app on the Apple M1 for the player. The Windows ZIP passed its integrity check and contains the x86-64 executable and PCK. Both export manifests included Remy and all three role libraries.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Windows x86-64 ZIP | 300006085 | `7712f53d71fc67f54a0d364ec16e7a49c31573d2a9a78e07a361a40cba941d9e` |
+| Universal Mac ZIP | 322500439 | `9afaa49ff3b86eaaebedd3590f7af4351e32374b52d4b9b903bc0a4bf40ef5c1` |
+
+Reproduce with `sh tests/combat_routes.sh`. Run `UNDERPASS_ROUTES='health crossing' sh tests/combat_routes.sh /path/to/UNDERPASS.app` to verify the Mac package.

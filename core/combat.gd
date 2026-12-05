@@ -5,6 +5,7 @@ const Enemy = preload("res://actors/combat_enemy.gd")
 const Drop = preload("res://core/combat_drop.gd")
 const Player = preload("res://gameplay/combat_player.gd")
 const HUD = preload("res://ui/combat_hud.gd")
+const DEFEAT_HEAL_FRACTION := 0.20
 const FERRY_SECONDS := 172.0
 const CALL_POINT := Vector3(-3.80,3.05,-29.70)
 const Audio = preload("res://ui/combat_audio.gd")
@@ -407,6 +408,12 @@ func _downed(actor: CharacterBody3D) -> void:
 		return
 	release_attack(actor)
 	victories += 1
+	var result_notice := ""
+	var recovered: float = minf(player.max_hp * DEFEAT_HEAL_FRACTION, player.max_hp - player.hp)
+	if player.hp > 0.0 and recovered > 0.0:
+		player.hp += recovered
+		var percent := roundi(100.0 * recovered / player.max_hp)
+		result_notice = "%d%% health restored." % percent if percent > 0 else "Health restored."
 	var weapon: String = actor.get("weapon")
 	if weapon != "hands":
 		var item = Drop.new()
@@ -420,15 +427,16 @@ func _downed(actor: CharacterBody3D) -> void:
 		item.release_from(grip,actor.velocity,torso)
 		visual.equip("hands")
 		actor.set("weapon","hands")
-		if not weapon in owned: notice("A %s landed nearby." % weapon,3.5)
+		if not weapon in owned:
+			var drop_notice := "A %s landed nearby." % weapon
+			result_notice = drop_notice if result_notice.is_empty() else result_notice + "  " + drop_notice
+	if not result_notice.is_empty(): notice(result_notice, 3.5)
 	for enemy in enemies:
 		if enemy.hp > 0: return
 	if level.gate_open: return
 	if not reinforcement.is_empty():
 		reinforcement_delay = 0.0
 		return
-	# Regain some composure in the opening between groups.
-	player.hp = minf(player.max_hp,player.hp + (18.0 if wave < 5 else 10.0))
 	next_wave_in = 2.25
 
 func _fighter_cue(kind: String, at: Vector3, source: CharacterBody3D) -> void:
